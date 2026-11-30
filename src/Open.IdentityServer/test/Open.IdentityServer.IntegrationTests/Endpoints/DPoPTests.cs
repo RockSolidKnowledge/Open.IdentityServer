@@ -113,12 +113,18 @@ public abstract class DPoPTests
         AccessTokenType accessTokenType = AccessTokenType.Jwt, 
         bool requireDPoP = false, 
         DPoPTokenExpirationValidationMode validationMode = DPoPTokenExpirationValidationMode.Iat,
-        bool allowTokensViaBrowser = false)
+        bool allowTokensViaBrowser = false,
+        bool isPublic = true,
+        bool updateAccessTokenClaimsOnRefresh = false)
     {
         DPoPClient.AllowedGrantTypes = grantTypes ?? GrantTypes.Code;
         DPoPClient.AccessTokenType = accessTokenType;
         DPoPClient.RequireDPoP = requireDPoP;
         DPoPClient.DPoPValidationMode = validationMode;
         DPoPClient.AllowAccessTokensViaBrowser = allowTokensViaBrowser;
+        DPoPClient.UpdateAccessTokenClaimsOnRefresh = updateAccessTokenClaimsOnRefresh;
+        
+        DPoPClient.RequireClientSecret = !isPublic;
+        DPoPClient.ClientSecrets = (List<Secret>)[new Secret(client_secret.Sha256())];
     }
 }

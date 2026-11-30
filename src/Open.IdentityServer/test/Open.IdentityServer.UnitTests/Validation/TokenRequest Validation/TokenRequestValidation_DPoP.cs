@@ -104,6 +104,7 @@ public class TokenRequestValidation_DPoP
 
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Contain(OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
     }
 
@@ -285,12 +286,13 @@ public class TokenRequestValidation_DPoP
         
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Contain(OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
     }
 
     [Fact]
     [Trait("Category", Category)]
-    public async Task RefreshToken_Bound_WithDPoPProof_AndThumbprintsMismatch_ShouldFailWithInvalidDPoPProof()
+    public async Task RefreshToken_Bound_WithDPoPProof_AndConfidential_AndThumbprintsMismatch_ShouldPassValidation()
     {
         Client client = await _clients.FindEnabledClientByIdAsync("roclient");
         
@@ -327,15 +329,59 @@ public class TokenRequestValidation_DPoP
         };
 
         TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult());
-        
-        result.IsError.Should().BeTrue();
-        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.IsError.Should().BeFalse();
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be("other-dpop-key-thumbprint");
     }
 
     [Fact]
     [Trait("Category", Category)]
-    public async Task RefreshToken_Unbound_WithDPoPProof_ShouldPassValidation()
+    public async Task RefreshToken_Bound_WithDPoPProof_AndPublic_AndThumbprintsMismatch_ShouldFailWithInvalidDPoPProof()
+    {
+        Client client = await _clients.FindEnabledClientByIdAsync("roclient.public.dpop");
+        
+        string handle = "fake-refresh-token";
+        const string boundThumbprint = "fake-dpop-key-thumbprint";
+        RefreshToken refreshToken = new RefreshToken
+        {
+            Subject = new IdentityServerUser("foo").CreatePrincipal(),
+            ClientId = "roclient.public.dpop",
+            AuthorizedScopes = [
+                "urn:valid.resource:Read", "urn:valid.resource:Write",
+                "valid:Read", "valid:Write",
+            ],
+                
+            Lifetime = 600,
+            CreationTime = DateTime.UtcNow,
+            DPoPKeyThumbprint = boundThumbprint,
+        };
+
+        TokenRequestValidator sut = CreateSut();
+        
+        Mock.Get(dPoPProofValidator)
+            .Setup(x => x.ValidateProof(client))
+            .ReturnsAsync(DPoPProofValidationResult.Valid("other-dpop-key-thumbprint"));
+        
+        Mock.Get(refreshTokenStore)
+            .Setup(x => x.GetRefreshTokenAsync(handle))
+            .ReturnsAsync(refreshToken);
+
+        NameValueCollection parameters = new NameValueCollection
+        {
+            { OidcConstants.TokenRequest.GrantType, "refresh_token" },
+            { OidcConstants.TokenRequest.RefreshToken, handle },
+        };
+
+        TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult());
+        
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Be(OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+        result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be("other-dpop-key-thumbprint");
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task RefreshToken_Unbound_WithDPoPProof_ShouldFailWithInvalidDPoPProof()
     {
         Client client = await _clients.FindEnabledClientByIdAsync("roclient");
         
@@ -371,7 +417,9 @@ public class TokenRequestValidation_DPoP
 
         TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult());
         
-        result.IsError.Should().BeFalse();
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Contain(OidcConstants.TokenErrorDescriptions.CantBeUpgradedToDPoP);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be("dpop-key-thumbprint");
     }
 

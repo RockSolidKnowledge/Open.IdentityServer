@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -231,7 +232,7 @@ public class TokenResponseGeneratorTests_DPoP : TokenResponseGeneratorTests
     }
 
     [Fact]
-    public async Task ProcessAsync_RefreshToken_WhenThumbprintSet_CallTokenCreations_AndReturnCorrectTokenType()
+    public async Task ProcessAsync_RefreshToken_WhenThumbprintSet_AndUpdateAccessTokenClaimsOnRefreshIsTrue_CallTokenCreations_AndReturnCorrectTokenType()
     {
         var capturedRefreshTokenRequest = SetupRefreshTokenService("new_refresh");
         var newAccessToken = new Token { Lifetime = 2500 };
@@ -269,6 +270,68 @@ public class TokenResponseGeneratorTests_DPoP : TokenResponseGeneratorTests
 
         capturedTokenRequest.Value.Should().NotBeNull();
         capturedTokenRequest.Value!.ValidatedRequest!.Confirmation.Should().BeEquivalentTo(ExpectedConfirmation(fakeThumbprint));
+
+        capturedRefreshTokenRequest.UpdatedHandle.Should().NotBeNull();
+        capturedRefreshTokenRequest.UpdatedHandle.Should().Be("new_refresh");
+        
+        capturedRefreshTokenRequest.UpdatedRefreshToken.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_RefreshToken_WhenThumbprintSet_AndUpdateAccessTokenClaimsOnRefreshIsFalse_CallTokenCreations_AndReturnCorrectTokenType()
+    {
+        const string existingJti = "existing_jti";
+        const string existingCnf = "{\"jkt\":\"fake_thumbprint\"}";
+        
+        var capturedRefreshTokenRequest = SetupRefreshTokenService("new_refresh");
+        var existingToken = new Token()
+        {
+            Claims =
+            [
+                new Claim("jti", existingJti),
+                new Claim("scope", "resource"),
+                new Claim("cnf", existingCnf)
+            ],
+        };
+        var capturedTokenRequest = SetupTokenService("refreshed_access_token", existingToken);
+
+        var request = new ValidatedTokenRequest
+        {
+            GrantType = OidcConstants.GrantTypes.RefreshToken,
+            AccessTokenLifetime = 2500,
+            Client = new Client { UpdateAccessTokenClaimsOnRefresh = false },
+            RefreshToken = new RefreshToken
+            {
+                Subject = CreateSubject(),
+                AuthorizedScopes = ["resource"],
+                AccessTokens = new Dictionary<string, Token>
+                {
+                    [string.Empty] = existingToken,
+                }
+            },
+            ValidatedDPoPProofThumbprint = fakeThumbprint,
+        };
+
+        var sut = CreateSut();
+        var response = await sut.ProcessAsync(new TokenRequestValidationResult(request));
+
+        response.TokenType.Should().BeEquivalentTo(OidcConstants.TokenResponse.DPoPTokenType);
+        response.AccessToken.Should().Be("refreshed_access_token");
+        response.RefreshToken.Should().Be("new_refresh");
+
+        capturedTokenRequest.Value.Should().BeNull();
+        capturedTokenRequest.TokenValue.Should().NotBeNull();
+        capturedTokenRequest.TokenValue.Should().BeEquivalentTo(existingToken, cnf =>
+            cnf.Excluding(x => x.CreationTime)
+                .Excluding(x => x.Lifetime)
+                .Excluding(x => x.Claims)
+                .Excluding(x => x.Confirmation));
+
+        var actualJti = capturedTokenRequest.TokenValue.Claims.FirstOrDefault(x => x.Type == "jti");
+        actualJti!.Value.Should().NotBeNull();
+        actualJti.Value.Should().NotBeEquivalentTo(existingJti);
+
+        capturedTokenRequest.TokenValue.Confirmation.Should().Be(request.Confirmation);
 
         capturedRefreshTokenRequest.UpdatedHandle.Should().NotBeNull();
         capturedRefreshTokenRequest.UpdatedHandle.Should().Be("new_refresh");
