@@ -14,6 +14,11 @@ public class DPoPProofValidationResult
     /// If contains error string validation has failed and content should be used as token request error
     /// </summary>
     public string? ValidationError { get; set; }
+    
+    /// <summary>
+    /// Optional extra detail about validation failure to be used in response
+    /// </summary>
+    public string? ValidationErrorDescription { get; set; }
 
     /// <summary>
     /// Thumbprint if present and validated, if null and valid proof not provided
@@ -30,11 +35,13 @@ public class DPoPProofValidationResult
     /// Initialises an invalid DPoP validation result
     /// </summary>
     /// <param name="validationError">validation error</param>
+    /// <param name="validationErrorDescription">optional extra detail of validation error</param>
     /// <returns>instance of <see cref="DPoPProofValidationResult"/> representing invalid result</returns>
-    public static DPoPProofValidationResult Invalid(string validationError = OidcConstants.TokenErrors.InvalidDPoPProof) => new DPoPProofValidationResult
+    public static DPoPProofValidationResult Invalid(string validationError = OidcConstants.TokenErrors.InvalidDPoPProof, string? validationErrorDescription = null) => new DPoPProofValidationResult
     {
         Thumbprint = null,
         ValidationError = validationError,
+        ValidationErrorDescription = validationErrorDescription,
     };
 
     /// <summary>

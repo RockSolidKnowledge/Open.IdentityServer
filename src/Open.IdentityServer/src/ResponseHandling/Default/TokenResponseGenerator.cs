@@ -238,6 +238,7 @@ public class TokenResponseGenerator : ITokenResponseGenerator
             oldAccessToken.CreationTime = Clock.GetUtcNow().UtcDateTime;
             oldAccessToken.Lifetime = request.ValidatedRequest.AccessTokenLifetime;
             oldAccessToken.RefreshJti();
+            oldAccessToken.Confirmation = request.ValidatedRequest.Confirmation;
 
             accessTokenString = await TokenService.CreateSecurityTokenAsync(oldAccessToken);
         }

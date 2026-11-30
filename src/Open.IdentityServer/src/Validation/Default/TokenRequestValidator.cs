@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -147,7 +148,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
         if (!result.IsValid())
         {
             LogError("DPoP proof is invalid");
-            return Invalid(result.ValidationError);
+            return Invalid(result.ValidationError, result.ValidationErrorDescription);
         }
         _validatedRequest.ValidatedDPoPProofThumbprint = result.Thumbprint;
 
@@ -320,6 +321,14 @@ internal class TokenRequestValidator : ITokenRequestValidator
                 new { clientId = _validatedRequest.Client.ClientId, codeClient = authCode.ClientId });
             return Invalid(OidcConstants.TokenErrors.InvalidGrant);
         }
+        
+        /////////////////////////////////////////////
+        // ensure bound DPoP thumbprint matches if present
+        /////////////////////////////////////////////
+        if (ValidateBoundAuthCodeDPoPProof(authCode.DPoPKeyThumbprint) is var (error, description))
+        {
+            return Invalid(error, description);
+        }
 
         // remove code from store
         // todo: set to consumed in the future?
@@ -421,45 +430,67 @@ internal class TokenRequestValidator : ITokenRequestValidator
             return Invalid(OidcConstants.TokenErrors.InvalidGrant);
         }
         
-        /////////////////////////////////////////////
-        // ensure bound DPoP thumbprint matches if present
-        /////////////////////////////////////////////
-        if (!ValidateBoundDPoPProof(_validatedRequest.AuthorizationCode.DPoPKeyThumbprint))
-        {
-            return Invalid(OidcConstants.TokenErrors.InvalidDPoPProof);
-        }
-        
         _logger.LogDebug("Validation of authorization code token request success");
 
         return Valid();
     }
-
-    private bool ValidateBoundDPoPProof(string boundThumbprint)
+    
+    private (string, string)? ValidateBoundAuthCodeDPoPProof(string boundThumbprint)
     {
         bool isBound = !string.IsNullOrWhiteSpace(boundThumbprint);
         bool proofPresent = !string.IsNullOrWhiteSpace(_validatedRequest.ValidatedDPoPProofThumbprint);
+        
         if (isBound)
         {
             if (!proofPresent)
             {
-                LogError("bound and requires DPoP proof", new { _validatedRequest.GrantType });
-                return false;
+                LogError("bound auth code and requires DPoP proof", new { _validatedRequest.GrantType });
+                    
+                return (OidcConstants.TokenErrors.InvalidDPoPProof,
+                    $"{_validatedRequest.GrantType} bound, {OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer}");
             }
-
+                
             if (!_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
             {
-                LogError("bound another public key", new { _validatedRequest.GrantType });
-                return false;
+                LogError("auth code bound to another public key", new { _validatedRequest.GrantType });
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
             }
         }
 
-        // if (_validatedRequest.GrantType == OidcConstants.GrantTypes.RefreshToken && !isBound && proofPresent)
-        // {
-        //     LogError("bound another public key", new { _validatedRequest.GrantType });
-        //     return false;
-        // }
+        return null;
+    }
 
-        return true;
+    private (string, string)? ValidateBoundRefreshTokenDPoPProof(string boundThumbprint)
+    {
+        bool isBound = !string.IsNullOrWhiteSpace(boundThumbprint);
+        bool proofPresent = !string.IsNullOrWhiteSpace(_validatedRequest.ValidatedDPoPProofThumbprint);
+        
+        if (isBound)
+        {
+            if (!proofPresent)
+            {
+                LogError("bound refresh token and requires DPoP proof", new { _validatedRequest.GrantType });
+                
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    $"{_validatedRequest.GrantType} bound, {OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer}");
+            }
+            
+            if (!_validatedRequest.Client.RequireClientSecret &&
+                !_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
+            {
+                LogError("refresh token bound to another public key", new { _validatedRequest.GrantType });
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+            }
+        }
+        else
+        {
+            if (proofPresent)
+            {
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, $"{_validatedRequest.GrantType} isn't DPoP bound, {OidcConstants.TokenErrorDescriptions.CantBeUpgradedToDPoP}");
+            }
+        }
+
+        return null;
     }
 
     private async Task<TokenRequestValidationResult> ValidateClientCredentialsRequestAsync(
@@ -685,9 +716,9 @@ internal class TokenRequestValidator : ITokenRequestValidator
         /////////////////////////////////////////////
         // ensure bound DPoP thumbprint matches if present
         /////////////////////////////////////////////
-        if (!ValidateBoundDPoPProof(result.RefreshToken.DPoPKeyThumbprint))
+        if (ValidateBoundRefreshTokenDPoPProof(result.RefreshToken.DPoPKeyThumbprint) is var (error, description))
         {
-            return Invalid(OidcConstants.TokenErrors.InvalidDPoPProof);
+            return Invalid(error, description);
         }
 
         _validatedRequest.RefreshToken = result.RefreshToken;

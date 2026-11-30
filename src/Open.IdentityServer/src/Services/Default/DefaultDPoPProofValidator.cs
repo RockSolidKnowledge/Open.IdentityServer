@@ -92,7 +92,7 @@ public class DefaultDPoPProofValidator(
             if (client.RequireDPoP)
             {
                 logger.LogDebug("multiple DPoP headers present");
-                return DPoPProofValidationResult.Invalid();
+                return DPoPProofValidationResult.Invalid(validationErrorDescription: OidcConstants.TokenErrorDescriptions.ClientRequiresDPoPProof);
             }
             return DPoPProofValidationResult.NotPresent();
         }

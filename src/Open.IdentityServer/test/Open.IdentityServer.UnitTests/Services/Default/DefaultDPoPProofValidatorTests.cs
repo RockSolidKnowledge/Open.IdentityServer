@@ -98,6 +98,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.TokenErrorDescriptions.ClientRequiresDPoPProof);
     }
 
     [Fact]

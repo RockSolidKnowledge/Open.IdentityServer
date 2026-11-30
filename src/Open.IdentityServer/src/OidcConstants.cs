@@ -343,6 +343,25 @@ public static class OidcConstants
     }
 
     /// <summary>
+    /// 
+    /// </summary>
+    public static class TokenErrorDescriptions
+    {
+        /// <summary></summary>
+        public const string DPoPProofDoesntMatchBound = "DPoP Proof doesn't match bound proof public key";
+        /// <summary></summary>
+        public const string ClientRequiresDPoPProof = "Client requires DPoP proof";
+        /// <summary></summary>
+        public const string CantBeUpgradedToDPoP = "DPoP proof can't be used on subsequent token requests";
+        /// <summary></summary>
+        public const string CantBeDowngradedToBearer = "DPoP proof is required for subsequent token requests";
+        // /// <summary></summary>
+        // public const string RefreshTokenCantBeUpgradedToDPoP = $"Refresh token unbound, {CantBeUpgradedToDPoP}";
+        // /// <summary></summary>
+        // public const string RefreshTokenCantBeDowngradedToBearer = $"Refresh token bound, {CantBeDowngradedToBearer}";
+    }
+
+    /// <summary>
     /// Token endpoint response parameters.
     /// </summary>
     public static class TokenResponse
