@@ -3,7 +3,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
 using System.Security.Claims;
+using System.Text;
+using System.Threading.Tasks;
 using IdentityServer.IntegrationTests.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -12,6 +16,7 @@ using Open.IdentityServer.Storage.Models;
 using Open.IdentityServer.Stores;
 using Open.IdentityServer.Test;
 using Open.IdentityServer.Test.Utilities;
+using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints;
 
@@ -126,5 +131,59 @@ public abstract class DPoPTests
         
         DPoPClient.RequireClientSecret = !isPublic;
         DPoPClient.ClientSecrets = (List<Secret>)[new Secret(client_secret.Sha256())];
+    }
+    
+    protected async Task<HttpResponseMessage> PerformCodeFlowTokenRequest(string code, string dpopProof = null)
+    {
+        var data = new Dictionary<string, string>
+        {
+            { "grant_type", "authorization_code" },
+            { "code", code },
+            { "redirect_uri", "https://server/cb" },
+        };
+
+        return await PerformTokenRequest(data, dpopProof);
+    }
+
+    protected async Task<HttpResponseMessage> PerformRefreshTokenExchangeRequest(string refreshToken,
+        string dpopProof = null)
+    {
+        var data = new Dictionary<string, string>
+        {
+            { "grant_type", "refresh_token" },
+            { "refresh_token", refreshToken },
+        };
+
+        return await PerformTokenRequest(data, dpopProof);
+    }
+
+    protected async Task<HttpResponseMessage> PerformTokenRequest(Dictionary<string, string> data, string dpopProof = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, IdentityServerPipeline.TokenEndpoint);
+        
+        // Setup Client Info
+        if (DPoPClient.RequireClientSecret)
+        {
+            string credentials =
+                $"{WebUtility.UrlEncode(DPoPClient.ClientId)}:{WebUtility.UrlEncode(client_secret)}";
+            string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials));
+            request.Headers.Add("Authorization", $"Basic {encoded}");
+        }
+        else
+        {
+            data["client_id"] = DPoPClient.ClientId;
+        }
+
+        request.Content = new FormUrlEncodedContent(data);
+
+        // Custom headers (e.g. a DPoP proof JWT)
+        if (!string.IsNullOrEmpty(dpopProof))
+        {
+            request.Headers.Add("DPoP", dpopProof);
+        }
+
+        return await mockPipeline.BackChannelClient!.SendAsync(
+            request,
+            TestContext.Current.CancellationToken);
     }
 }

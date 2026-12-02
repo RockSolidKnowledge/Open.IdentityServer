@@ -1,12 +1,10 @@
 // Copyright (c) 2026, Rock Solid Knowledge 
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -46,61 +44,6 @@ public class TokenEndpointDPoPTests : DPoPTests
         var response = await mockPipeline.BrowserClient!.GetAsync(url, TestContext.Current.CancellationToken);
         var authorization = new AuthorizeResponse(response.Headers.Location!.ToString());
         return authorization.Code!;
-    }
-
-    private async Task<HttpResponseMessage> PerformCodeFlowTokenRequest(string code, string dpopProof = null)
-    {
-        var data = new Dictionary<string, string>
-        {
-            { "grant_type", "authorization_code" },
-            { "code", code },
-            { "redirect_uri", "https://server/cb" },
-        };
-
-        return await PerformTokenRequest(data, dpopProof);
-    }
-
-    private async Task<HttpResponseMessage> PerformRefreshTokenExchangeRequest(string refreshToken,
-        string dpopProof = null)
-    {
-        var data = new Dictionary<string, string>
-        {
-            { "grant_type", "refresh_token" },
-            { "refresh_token", refreshToken },
-        };
-
-        return await PerformTokenRequest(data, dpopProof);
-    }
-
-    private async Task<HttpResponseMessage> PerformTokenRequest(Dictionary<string, string> data,
-        string dpopProof = null)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, IdentityServerPipeline.TokenEndpoint);
-        
-        // Setup Client Info
-        if (DPoPClient.RequireClientSecret)
-        {
-            string credentials =
-                $"{WebUtility.UrlEncode(DPoPClient.ClientId)}:{WebUtility.UrlEncode(client_secret)}";
-            string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials));
-            request.Headers.Add("Authorization", $"Basic {encoded}");
-        }
-        else
-        {
-            data["client_id"] = DPoPClient.ClientId;
-        }
-
-        request.Content = new FormUrlEncodedContent(data);
-
-        // Custom headers (e.g. a DPoP proof JWT)
-        if (!string.IsNullOrEmpty(dpopProof))
-        {
-            request.Headers.Add("DPoP", dpopProof);
-        }
-
-        return await mockPipeline.BackChannelClient!.SendAsync(
-            request,
-            TestContext.Current.CancellationToken);
     }
 
     // DPoP Client Configuration Tests
