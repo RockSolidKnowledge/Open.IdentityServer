@@ -8,6 +8,7 @@ namespace Open.IdentityServer.Models;
 /// <summary>
 /// Represents proof validation result
 /// </summary>
+//TODO extend ValidationResult like other similar result classes and make use of its isError, error, and error description properties
 public class DPoPProofValidationResult
 {
     /// <summary>

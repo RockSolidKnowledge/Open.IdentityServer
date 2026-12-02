@@ -342,8 +342,9 @@ public static class OidcConstants
         public const string UseDPoPNonce = "use_dpop_nonce";
     }
 
+    //TODO Possibly move error description constants, 
     /// <summary>
-    /// 
+    /// Token endpoint error descriptions.
     /// </summary>
     public static class TokenErrorDescriptions
     {
@@ -355,10 +356,15 @@ public static class OidcConstants
         public const string CantBeUpgradedToDPoP = "DPoP proof can't be used on subsequent token requests";
         /// <summary></summary>
         public const string CantBeDowngradedToBearer = "DPoP proof is required for subsequent token requests";
-        // /// <summary></summary>
-        // public const string RefreshTokenCantBeUpgradedToDPoP = $"Refresh token unbound, {CantBeUpgradedToDPoP}";
-        // /// <summary></summary>
-        // public const string RefreshTokenCantBeDowngradedToBearer = $"Refresh token bound, {CantBeDowngradedToBearer}";
+    }
+
+    /// <summary>
+    /// Authorize endpoint error descriptions.
+    /// </summary>
+    public static class AuthorizeErrorDescriptions
+    {
+        /// <summary></summary>
+        public const string DPoPProofAndJktMismatch = "DPoP proof and jkt provided don't match";
     }
 
     /// <summary>
