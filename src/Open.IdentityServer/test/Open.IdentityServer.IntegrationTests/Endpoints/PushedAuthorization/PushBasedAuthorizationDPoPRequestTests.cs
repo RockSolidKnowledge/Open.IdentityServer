@@ -73,7 +73,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         var keyThumb = DPoPProofGenerator.Thumprint(key);
         
         var parProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
         
         var parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof);
         string parUri = await IsValidParResponse(parResponse);
@@ -83,7 +83,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         await AssertRedeemCodeWithMismatchedProofFails(code);
         
         var tokenProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(10), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
 
         await AssertRedeemCodeWithCorrectProofSucceeds(code, tokenProof, keyThumb);
     }
@@ -105,7 +105,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         await AssertRedeemCodeWithMismatchedProofFails(code);
         
         var tokenProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(10), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
 
         await AssertRedeemCodeWithCorrectProofSucceeds(code, tokenProof, keyThumb);
     }
@@ -120,7 +120,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         var keyThumb = DPoPProofGenerator.Thumprint(key);
         
         var parProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
         
         HttpResponseMessage parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof, boundJkt: keyThumb);
         
@@ -139,7 +139,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         var otherKeyThumb = DPoPProofGenerator.Thumprint(otherKey);
         
         var parProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
         
         HttpResponseMessage parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof, boundJkt: otherKeyThumb);
 
@@ -156,7 +156,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         var keyThumb = DPoPProofGenerator.Thumprint(key);
         
         var parProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
         
         HttpResponseMessage parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof);
 
@@ -174,7 +174,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         var otherKey = DPoPProofGenerator.CreateDPoPKey();
         
         var parProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key, headerKey: otherKey);
+            iat: fakeNow.AddSeconds(50), signingKey: key, headerKey: otherKey);
         
         HttpResponseMessage parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof);
 
@@ -191,14 +191,14 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
 
         var firstProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint,
             HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key);
+            iat: fakeNow.AddSeconds(50), signingKey: key);
         
         HttpResponseMessage firstParResponse = await SendParRequest(["openid", "api"], dpopProof: firstProof);
         var nonce = await IsUseNonceResponse(firstParResponse);
         
         var secondProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint,
             HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: key, nonce: nonce);
+            iat: fakeNow.AddSeconds(50), signingKey: key, nonce: nonce);
         
         HttpResponseMessage secondParResponse = await SendParRequest(["openid", "api"], dpopProof: secondProof);
         
@@ -210,7 +210,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
         var otherKey = DPoPProofGenerator.CreateDPoPKey();
         
         var otherProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method,
-            iat: fakeNow.AddMinutes(20), signingKey: otherKey);
+            iat: fakeNow.AddSeconds(50), signingKey: otherKey);
         
         var response = await PerformCodeFlowTokenRequest(code, otherProof);
         response.IsSuccessStatusCode.Should().BeFalse();
