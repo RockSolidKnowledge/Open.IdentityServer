@@ -5,7 +5,7 @@
         <ExtensionsVersion>10.0.14</ExtensionsVersion>
         <EntityFrameworkVersion>10.0.14</EntityFrameworkVersion>
 
-        <IdentityServerVersion>3.1.6-*</IdentityServerVersion>
+        <IdentityServerVersion>4.0.0-*</IdentityServerVersion>
     </PropertyGroup>
 
     <ItemGroup>
