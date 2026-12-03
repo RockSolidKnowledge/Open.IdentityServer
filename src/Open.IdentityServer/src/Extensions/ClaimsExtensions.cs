@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
@@ -77,7 +78,10 @@ internal static class ClaimsExtensions
             }
         }
 
-        if (claim.ValueType == IdentityServerConstants.ClaimValueTypes.Json)
+        if (claim.ValueType is IdentityServerConstants.ClaimValueTypes.Json or 
+            JsonClaimValueTypes.Json or
+            JsonClaimValueTypes.JsonArray or
+            JsonClaimValueTypes.JsonNull)
         {
             try
             {
