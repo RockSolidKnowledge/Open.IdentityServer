@@ -913,4 +913,57 @@ public class DiscoveryResponseGeneratorTests
         actual.Should().ContainKey(OidcConstants.Discovery.PromptValuesSupported)
             .WhoseValue.Should().BeEquivalentTo(promptModes);
     }
+    
+    [Fact]
+    public async Task CreateDiscoveryDocumentAsync_WhenDPoPSupportedAlgorithmsNullOrEmpty_ShouldContainAllSupportedAlgorithms()
+    {
+        var sut = CreateSut();
+        _options.DPoP.SupportedDPoPSigningAlgorithms = null;
+       
+        var actualNull = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/somepath", "https://open.ids.url");
+
+        actualNull.Should().NotContainKey(OidcConstants.Discovery.DPoPSigningAlgorithmsSupported);
+        
+        _options.DPoP.SupportedDPoPSigningAlgorithms = [];
+       
+        var actualEmpty = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/somepath", "https://open.ids.url");
+
+        actualEmpty.Should().NotContainKey(OidcConstants.Discovery.DPoPSigningAlgorithmsSupported);
+    }
+    
+    [Fact]
+    public async Task CreateDiscoveryDocumentAsync_WhenDPoPSupportedAlgorithmsDefault_ShouldContainAllSupportedAlgorithms()
+    {
+        var sut = CreateSut();
+       
+        var actual = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/somepath", "https://open.ids.url");
+
+        actual.Should().ContainKey(OidcConstants.Discovery.DPoPSigningAlgorithmsSupported)
+            .WhoseValue.Should().BeAssignableTo<ICollection<string>>()
+            .Which.Should().HaveCount(9)
+            .And.Contain(SecurityAlgorithms.RsaSha256)
+            .And.Contain(SecurityAlgorithms.RsaSha384)
+            .And.Contain(SecurityAlgorithms.RsaSha512)
+            .And.Contain(SecurityAlgorithms.RsaSsaPssSha256)
+            .And.Contain(SecurityAlgorithms.RsaSsaPssSha384)
+            .And.Contain(SecurityAlgorithms.RsaSsaPssSha512)
+            .And.Contain(SecurityAlgorithms.EcdsaSha256)
+            .And.Contain(SecurityAlgorithms.EcdsaSha384)
+            .And.Contain(SecurityAlgorithms.EcdsaSha512);
+    }
+    
+    [Fact]
+    public async Task CreateDiscoveryDocumentAsync_WhenDPoPSupportedAlgorithmsProvided_ShouldContainDPoPSigningAlgorithmsSupportedValue()
+    {
+        var sut = CreateSut();
+        _options.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha384, SecurityAlgorithms.EcdsaSha512];
+       
+        var actual = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/somepath", "https://open.ids.url");
+
+        actual.Should().ContainKey(OidcConstants.Discovery.DPoPSigningAlgorithmsSupported)
+            .WhoseValue.Should().BeAssignableTo<ICollection<string>>()
+            .Which.Should().Contain(SecurityAlgorithms.RsaSha256)
+            .And.Contain(SecurityAlgorithms.RsaSsaPssSha384)
+            .And.Contain(SecurityAlgorithms.EcdsaSha512);
+    }
 }
