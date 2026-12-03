@@ -89,7 +89,7 @@ public class DefaultDPoPProofValidator(
         
         if (dpopProof.Count == 0)
         {
-            if (client.RequireDPoP)
+            if (client.RequireDPoP && httpContext.GetOriginalRequestPath().EndsWith(Constants.ProtocolRoutePaths.Token))
             {
                 logger.LogDebug("multiple DPoP headers present");
                 return DPoPProofValidationResult.Invalid(validationErrorDescription: OidcConstants.TokenErrorDescriptions.ClientRequiresDPoPProof);
