@@ -50,9 +50,10 @@ public class ClientInitiatedMetadataDocumentLoader(
 
     private async ValueTask<Client?> LoadClient(Uri clientReference, CancellationToken ct)
     {
-        string documentAsText = await documentClient.GetDocument(clientReference, ct);
+        GetClientMetadataDocumentResult getDocumentResult = await documentClient.GetDocument(clientReference, ct);
             
-        ClientMetadataDocument? document = JsonSerializer.Deserialize<ClientMetadataDocument>(documentAsText);
+        ClientMetadataDocument? document = JsonSerializer
+            .Deserialize<ClientMetadataDocument>(getDocumentResult.Document);
 
         if (document == null)
         {

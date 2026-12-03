@@ -24,6 +24,7 @@
         <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
         <PackageReference Include="Moq" />
+        <PackageReference Include="Mockly"  Version="1.15.0"/>
     </ItemGroup>
 
     <ItemGroup>

@@ -3,13 +3,13 @@
 
 #nullable enable
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Moq;
-using Moq.Protected;
+using Mockly;
 using Open.IdentityServer.Stores;
 using Xunit;
 
@@ -24,36 +24,88 @@ public class ClientMetadataDocumentHttpClientTests
         CancellationTokenSource cts = new CancellationTokenSource();
         CancellationToken ct = cts.Token;
         const string expectedDocument = """{"client_name":"test"}""";
+        
+        HttpMock http = SetupMock(metadataUrl, expectedDocument);
 
-        var handler = SetupHandler(metadataUrl, expectedDocument);
+        var sut = new ClientMetadataDocumentHttpClient(http.GetClient());
 
-        var httpClient = new HttpClient(handler.Object);
-        var sut = new ClientMetadataDocumentHttpClient(httpClient);
+        GetClientMetadataDocumentResult getDocumentResult = await sut.GetDocument(metadataUrl, ct);
 
-        string document = await sut.GetDocument(metadataUrl, ct);
-
-        document.Should().Be(expectedDocument);
+        getDocumentResult.Document.Should().Be(expectedDocument);
     }
     
+    [Fact]
+    public async Task GetDocument_when_called_should_return_document_lifetime()
+    {
+        Uri metadataUrl = new("https://identityserver.com/clients/hrApp.json");
+        const string expectedDocument = """{"client_name":"test"}""";
+        TimeSpan expectedMaxAge = TimeSpan.FromMinutes(23);
+
+        HttpMock http = SetupMock(metadataUrl, expectedDocument,
+            $"max-age={expectedMaxAge.TotalSeconds.ToString(CultureInfo.InvariantCulture)}");
+        
+        var sut = new ClientMetadataDocumentHttpClient(http.GetClient());
+
+        GetClientMetadataDocumentResult getDocumentResult = await sut.GetDocument(metadataUrl, 
+            CancellationToken.None);
+
+        getDocumentResult.TimeToLive.Should().Be(expectedMaxAge);
+        getDocumentResult.NoCache.Should().Be(false);
+    }
+    
+    [Fact]
+    public async Task GetDocument_when_called_should_return_no_store()
+    {
+        Uri metadataUrl = new("https://identityserver.com/clients/hrApp.json");
+        const string expectedDocument = """{"client_name":"test"}""";
+        
+        HttpMock http = SetupMock(metadataUrl, expectedDocument, $"no-store");
+        
+        var sut = new ClientMetadataDocumentHttpClient(http.GetClient());
+
+        GetClientMetadataDocumentResult getDocumentResult = await sut.GetDocument(metadataUrl, 
+            CancellationToken.None);
+
+        getDocumentResult.TimeToLive.Should().BeNull();
+        getDocumentResult.NoCache.Should().Be(true);
+    }
+
+    private static HttpMock SetupMock(Uri metadataUrl, string expectedDocument, string? cacheControl = null)
+    {
+        HttpMock http = new();
+        var builder = http.ForGet(metadataUrl.ToString())
+            .RespondsWithContent(HttpStatusCode.OK, expectedDocument);
+
+        if (cacheControl != null)
+        {
+            builder.WithHeader("Cache-Control", cacheControl);
+        }
+        
+        return http;
+    }
+
     [Fact]
     public async Task GetDocument_when_called_and_operation_cancelled_should_throw_operation_cancelled_exception()
     {
         Uri metadataUrl = new("https://identityserver.com/clients/hrApp.json");
         CancellationTokenSource cts = new CancellationTokenSource();
         CancellationToken ct = cts.Token;
-        cts.Cancel();
+        
         const string expectedDocument = "{}";
 
-        var handler = SetupHandler(metadataUrl, expectedDocument);
-
-        var httpClient = new HttpClient(handler.Object);
+        HttpMock http = new();
+        http.ForGet(metadataUrl.ToString())
+            .RespondsWithContent(HttpStatusCode.OK, expectedDocument)
+            .After(TimeSpan.FromSeconds(1));
+        
+        var httpClient = http.GetClient();
         var sut = new ClientMetadataDocumentHttpClient(httpClient);
 
-        Func<Task<string>> act = () => sut.GetDocument(metadataUrl, ct);
+        cts.Cancel();
+        Func<Task<GetClientMetadataDocumentResult>> act = () => sut.GetDocument(metadataUrl, ct);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
-    
     
     [Fact]
     public async Task GetDocument_when_called_and_load_fails_should_throw_ClientMetadataDocumentGetException()
@@ -62,40 +114,17 @@ public class ClientMetadataDocumentHttpClientTests
         CancellationTokenSource cts = new CancellationTokenSource();
         CancellationToken ct = cts.Token;
         
-        var handler = new Mock<HttpMessageHandler>();
-        handler
-            .Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(),
-                ItExpr.IsAny<CancellationToken>())
-            .Callback<HttpRequestMessage, CancellationToken>( (_,__) => throw new HttpRequestException())
-            ;
-        
-        var httpClient = new HttpClient(handler.Object);
+        HttpMock http = new HttpMock();
+
+        http.ForGet(metadataUrl.ToString())
+            .ThrowsException<HttpRequestException>();
+
+        var httpClient = http.GetClient();
         var sut = new ClientMetadataDocumentHttpClient(httpClient);
 
-        Func<Task<string>> act = () => sut.GetDocument(metadataUrl, ct);
+        Func<Task<GetClientMetadataDocumentResult>> act = () => sut.GetDocument(metadataUrl, ct);
 
         await act.Should().ThrowAsync<ClientMetadataDocumentGetException>();
-    }
-
-    private static Mock<HttpMessageHandler> SetupHandler(Uri metadataUrl, string expectedDocument)
-    {
-        var handler = new Mock<HttpMessageHandler>();
-        handler
-            .Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.Is<HttpRequestMessage>(request =>
-                    request.Method == HttpMethod.Get &&
-                    request.RequestUri == metadataUrl),
-                ItExpr.IsAny<CancellationToken>())
-            .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(expectedDocument)
-            });
-        return handler;
     }
 }
 

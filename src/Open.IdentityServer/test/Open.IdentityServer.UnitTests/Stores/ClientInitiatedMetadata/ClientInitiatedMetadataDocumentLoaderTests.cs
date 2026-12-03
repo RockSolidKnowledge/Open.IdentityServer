@@ -37,7 +37,7 @@ public class ClientInitiatedMetadataDocumentLoaderTests
         Client expectedClient = new Client();
 
         documentClient.Setup(dc => dc.GetDocument(documentUri, ct))
-            .ReturnsAsync(expectedDocumentText);
+            .ReturnsAsync(new GetClientMetadataDocumentResult(expectedDocumentText,null,false));
 
         mapper.Setup(m => m.Map(It.Is<ClientMetadataDocument>(cmd => cmd.ClientName == "test")))
             .Returns(expectedClient);
@@ -61,7 +61,7 @@ public class ClientInitiatedMetadataDocumentLoaderTests
                                         """;
 
         documentClient.Setup(dc => dc.GetDocument(documentUri, ct))
-            .ReturnsAsync(expectedDocumentText);
+            .ReturnsAsync( new GetClientMetadataDocumentResult(expectedDocumentText,null,false));
         
         var sut = CreateSut();
 
