@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
@@ -298,6 +299,8 @@ public class DefaultTokenService : ITokenService
             else
             {
                 Logger.LogTrace("Creating reference access token");
+                
+                token.UpdateConfirmationClaim();
 
                 var handle = await ReferenceTokenStore.StoreReferenceTokenAsync(token);
 
