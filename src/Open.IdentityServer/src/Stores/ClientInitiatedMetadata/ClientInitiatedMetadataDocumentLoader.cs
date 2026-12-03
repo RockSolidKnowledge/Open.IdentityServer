@@ -1,10 +1,13 @@
 #nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Models;
 using Open.IdentityServer.Storage.Models;
 using Open.IdentityServer.Storage.Services;
@@ -16,10 +19,14 @@ namespace Open.IdentityServer.Stores;
 /// </summary>
 /// <param name="mapper">The mapper to convert the document to a client</param>
 /// <param name="documentClient">Client used to obtain the document</param>
+/// <param name="cache">The in memory cache used to cache the CIMD client</param>
+/// <param name="options">Options used to configure the behaviour</param>
 /// <param name="logger">logs any issues</param>
 public class ClientInitiatedMetadataDocumentLoader(
     IMapClientMetadataDocumentToClient mapper,
     IClientMetadataDocumentClient documentClient,
+    IMemoryCache cache,
+    IdentityServerOptions options,
     ILogger<ClientInitiatedMetadataDocumentLoader> logger
     ) : IClientInitiatedMetadataDocumentLoader
 {
@@ -48,10 +55,37 @@ public class ClientInitiatedMetadataDocumentLoader(
         }
     }
 
+    // These members specifically made public to allow for easier testing
+    /// <summary>
+    /// Contains the dictionary of inflight Client lookups, this is used
+    /// to ensure only 1 inflight request is ever occurring for a given URI
+    /// </summary>
+    public readonly ConcurrentDictionary<Uri, Task<Client>> Loaders = new();
+
+    /// <summary>
+    /// Creates the key used to cache a CIMD client
+    /// </summary>
+    /// <param name="clientReference">URI to the metadata document</param>
+    /// <returns>the cache key</returns>
+    public string CreateCacheKey(Uri clientReference) => $"cimd:{clientReference}";
+    
     private async ValueTask<Client?> LoadClient(Uri clientReference, CancellationToken ct)
     {
-        GetClientMetadataDocumentResult getDocumentResult = await documentClient.GetDocument(clientReference, ct);
-            
+
+        string cacheKey = CreateCacheKey(clientReference);
+        if(cache.TryGetValue( cacheKey,out Client? cachedClient))
+        {
+            return cachedClient;
+        }
+        
+        return await LoadAndCache(clientReference, ct);
+    }
+
+    private async ValueTask<Client?> LoadAndCache(Uri clientReference, CancellationToken ct)
+    {
+        GetClientMetadataDocumentResult getDocumentResult = await documentClient
+            .GetDocument(clientReference, ct);
+
         ClientMetadataDocument? document = JsonSerializer
             .Deserialize<ClientMetadataDocument>(getDocumentResult.Document);
 
@@ -61,6 +95,32 @@ public class ClientInitiatedMetadataDocumentLoader(
         }
 
         Client client = mapper.Map(document);
+
+        if (getDocumentResult.NoCache)
+        {
+            return client;
+        }
+        
+        using ICacheEntry entry = cache.CreateEntry(CreateCacheKey(clientReference));
+        entry.Value = client;
+
+        TimeSpan ttl = options.ClientInitiatedMetadataDocuments.Caching.Default;
+        if (getDocumentResult.TimeToLive != null)
+        {
+            ttl = getDocumentResult.TimeToLive.Value;
+            if (ttl < options.ClientInitiatedMetadataDocuments.Caching.Minimum)
+            {
+                ttl = options.ClientInitiatedMetadataDocuments.Caching.Minimum;
+            }
+
+            if (ttl > options.ClientInitiatedMetadataDocuments.Caching.Maximum)
+            {
+                ttl = options.ClientInitiatedMetadataDocuments.Caching.Maximum;
+            }
+
+        }
+
+        entry.AbsoluteExpirationRelativeToNow = ttl;
 
         return client;
     }

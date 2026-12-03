@@ -531,6 +531,8 @@ public static class IdentityServerBuilderExtensionsAdditional
             // Need to prevent fetching documents from non verified URLs
             AllowAutoRedirect = false,
         });
+
+        builder.AddInMemoryCaching();
         
         builder.Services.Decorate<IClientStore, ClientInitiatedMetadataDocumentStore>();
 
