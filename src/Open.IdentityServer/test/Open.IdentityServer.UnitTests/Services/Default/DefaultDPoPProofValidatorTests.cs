@@ -55,6 +55,21 @@ public class DefaultDPoPProofValidatorTests
     }
 
     [Fact]
+    public async Task ValidateProof_WhenHttpHeaderMissing_AndClientRequiresProof_RequestHttpRequestParEndpoint_ShouldReturnTrue_WithNullThumbprint()
+    {
+        SetupClient(requireDpop: true);
+        SetupHttpRequest(url: new Uri("https://open.identityserver.com/connect/" + Constants.ProtocolRoutePaths.PushedAuthorizationRequest));
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsValid().Should().BeTrue();
+        actual.Thumbprint.Should().BeNullOrWhiteSpace();
+    }
+
+    [Fact]
     public async Task ValidateProof_WhenHttpHeaderMissing_ShouldReturnTrue_WithNullThumbprint()
     {
         SetupClient();
@@ -90,6 +105,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderMissing_AndRequired_ShouldReturnFalse_WithInvalidDPoPProofError()
     {
         SetupClient(requireDpop: true);
+        SetupHttpRequest();
         
         var sut = CreateSut();
 
@@ -105,6 +121,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenMultipleHttpHeaders_ShouldReturnFalse_WithInvalidDPoPProofError()
     {
         SetupClient(requireDpop: true);
+        SetupHttpRequest();
 
         fakeContext.Request.Headers[OidcConstants.HttpHeaders.DPoP] = new StringValues([
             "fake_header_a", "fake_header_b",
@@ -593,11 +610,11 @@ public class DefaultDPoPProofValidatorTests
     }
     
     [Theory]
-    [InlineData("https://open.identityserver.com/token", nameof(HttpMethod.Post), "https://open.identityserver.com/token")]
-    [InlineData("https://open.identityserver.com/token", "post", "https://open.identityserver.com/token")]
-    [InlineData("https://open.identityserver.com/token", "Post", "https://open.identityserver.com/token?param=val")]
-    [InlineData("https://open.identityserver.com/token", nameof(HttpMethod.Post), "https://open.identityserver.com/token#frag")]
-    [InlineData("https://open.identityserver.com:4001/token", nameof(HttpMethod.Post), "https://open.identityserver.com:4001/token")] //TODO Test with port in URL
+    [InlineData("https://open.identityserver.com/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com/connect/token")]
+    [InlineData("https://open.identityserver.com/connect/token", "post", "https://open.identityserver.com/connect/token")]
+    [InlineData("https://open.identityserver.com/connect/token", "Post", "https://open.identityserver.com/connect/token?param=val")]
+    [InlineData("https://open.identityserver.com/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com/connect/token#frag")]
+    [InlineData("https://open.identityserver.com:4001/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com:4001/connect/token")] //TODO Test with port in URL
     public async Task ValidateProof_WhenHttpHeaderPresent_AndIsValid_ShouldPass_WithThumbprintReturned(string requestUrl, string htm, string htu)
     {
         const string method = nameof(HttpMethod.Post);
@@ -633,9 +650,9 @@ public class DefaultDPoPProofValidatorTests
         fakeClient.DPoPClockSkew = TimeSpan.FromSeconds(iatClockSkew);
     }
 
-    private void SetupHttpRequest(string method = "GET", Uri url = null, string dpopProof = null)
+    private void SetupHttpRequest(string method = "POST", Uri url = null, string dpopProof = null)
     {
-        var uri = url ?? new Uri("https://open.identityserver.com/authorise");
+        var uri = url ?? new Uri("https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token);
 
         fakeContext.Request.Method = method;
         fakeContext.Request.Scheme = uri.Scheme;

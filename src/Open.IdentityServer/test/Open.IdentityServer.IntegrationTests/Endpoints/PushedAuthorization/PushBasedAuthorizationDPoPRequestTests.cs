@@ -129,6 +129,17 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
 
     [Fact]
     [Trait("Category", Category)]
+    public async Task PAR_WhenClientRequiresDPoP_AndNoProofProvided_ShouldPass()
+    {
+        ConfigureClient(requireDPoP: true);
+        
+        HttpResponseMessage parResponse = await SendParRequest(["openid", "api"]);
+        
+        await IsValidParResponse(parResponse);
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
     public async Task PAR_WhenDPoPProofHeaderAndJktDontMatch_ShouldFail()
     {
         ConfigureClient();
