@@ -7,12 +7,12 @@ namespace Open.IdentityServer.Test.Utilities;
 
 public class DPoPProofGenerator(TimeProvider timeProvider)
 {
-    public static ECDsaSecurityKey CreateDPoPKey() =>
-        new(ECDsa.Create(ECCurve.NamedCurves.nistP256));
+    public static SecurityKey CreateDPoPKey(string algorithm = SecurityAlgorithms.EcdsaSha256) =>
+        GenerateSecurityKey(algorithm);
 
-    public static string Thumprint(ECDsaSecurityKey key)
+    public static string Thumprint(SecurityKey key)
     {
-        JsonWebKey jwk = JsonWebKeyConverter.ConvertFromECDsaSecurityKey(key);
+        JsonWebKey jwk = JsonWebKeyConverter.ConvertFromSecurityKey(key);
         
         if (!jwk.CanComputeJwkThumbprint())
             throw new ArgumentException("The JWK does not contain the required public key fields.", nameof(jwk));
@@ -26,8 +26,9 @@ public class DPoPProofGenerator(TimeProvider timeProvider)
     public string CreateDPoPProof(
         string url,
         string method = "POST",
-        ECDsaSecurityKey? signingKey = null,
-        ECDsaSecurityKey? headerKey = null,
+        SecurityKey? signingKey = null,
+        SecurityKey? headerKey = null,
+        string signingAlg = SecurityAlgorithms.EcdsaSha256,
         DateTimeOffset? iat = null,
         string? jti = null,
         string? nonce = null,
@@ -36,28 +37,37 @@ public class DPoPProofGenerator(TimeProvider timeProvider)
         bool includeJwk = true,
         bool includeWholeKey = false)
     {
-        signingKey ??= CreateDPoPKey();
+        signingKey ??= CreateDPoPKey(signingAlg);
 
-        JsonWebKey jwk = JsonWebKeyConverter.ConvertFromECDsaSecurityKey(headerKey ?? signingKey);
+        JsonWebKey headerJwk = JsonWebKeyConverter.ConvertFromSecurityKey(headerKey ?? signingKey);
 
         // Only public parameters in the header
         
-        var publicJwk = new Dictionary<string, object>
+        var publicJwk = headerJwk.Kty switch
         {
-            ["kty"] = jwk.Kty,
-            ["crv"] = jwk.Crv,
-            ["x"] = jwk.X,
-            ["y"] = jwk.Y,
+            "EC" => new Dictionary<string, object?>
+            {
+                ["kty"] = headerJwk.Kty,
+                ["crv"] = headerJwk.Crv,
+                ["x"] = headerJwk.X,
+                ["y"] = headerJwk.Y,
+            },
+            "RSA" => new Dictionary<string, object?>
+            {
+                ["kty"] = headerJwk.Kty,
+                ["n"] = headerJwk.N,
+                ["e"] = headerJwk.E,
+            },
+            _ => throw new NotSupportedException($"Unsupported JWK type: {headerJwk.Kty}")
         };
 
         var header = new Dictionary<string, object>
         {
             ["typ"] = typ ?? "dpop+jwt",
-            // ["alg"] = SecurityAlgorithms.EcdsaSha256,
         };
         if (includeJwk)
         {
-            header["jwk"] = includeWholeKey ? JsonSerializer.SerializeToElement(jwk) : publicJwk;
+            header["jwk"] = includeWholeKey ? JsonSerializer.SerializeToElement(headerJwk) : publicJwk;
         }
 
         var payload = new Dictionary<string, object>
@@ -83,7 +93,27 @@ public class DPoPProofGenerator(TimeProvider timeProvider)
         var handler = new JsonWebTokenHandler();
         return handler.CreateToken(
             JsonSerializer.Serialize(payload),
-            new SigningCredentials(signingKey, SecurityAlgorithms.EcdsaSha256),
+            new SigningCredentials(signingKey, signingAlg),
             header);
+    }
+
+    private static SecurityKey GenerateSecurityKey(string securityAlg)
+    {
+        return securityAlg switch
+        {
+            (SecurityAlgorithms.RsaSha256) => new RsaSecurityKey(RSA.Create(2048)),
+            (SecurityAlgorithms.RsaSha384) => new RsaSecurityKey(RSA.Create(2048)),
+            (SecurityAlgorithms.RsaSha512) => new RsaSecurityKey(RSA.Create()),
+            
+            (SecurityAlgorithms.RsaSsaPssSha256) => new RsaSecurityKey(RSA.Create(2048)),
+            (SecurityAlgorithms.RsaSsaPssSha384) => new RsaSecurityKey(RSA.Create(2048)),
+            (SecurityAlgorithms.RsaSsaPssSha512) => new RsaSecurityKey(RSA.Create(2048)),
+            
+            (SecurityAlgorithms.EcdsaSha256) => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP256)),
+            (SecurityAlgorithms.EcdsaSha384) => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP384)),
+            (SecurityAlgorithms.EcdsaSha512) => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP521)),
+            
+            _ => throw new ArgumentOutOfRangeException(securityAlg)
+        };
     }
 }
