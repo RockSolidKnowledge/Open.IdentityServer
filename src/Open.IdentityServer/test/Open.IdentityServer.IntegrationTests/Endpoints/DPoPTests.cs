@@ -66,8 +66,6 @@ public abstract class DPoPTests
 
     protected DPoPTests()
     {
-        // fakeTimeProvider.SetUtcNow(fakeNow);
-        
         dPoPProofGenerator = new DPoPProofGenerator(fakeTimeProvider);
         
         mockPipeline.Clients.Add(DPoPClient);

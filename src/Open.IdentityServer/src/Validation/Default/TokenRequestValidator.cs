@@ -447,13 +447,13 @@ internal class TokenRequestValidator : ITokenRequestValidator
                 LogError("bound auth code and requires DPoP proof", new { _validatedRequest.GrantType });
                     
                 return (OidcConstants.TokenErrors.InvalidDPoPProof,
-                    $"{_validatedRequest.GrantType} bound, {OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer}");
+                    $"{_validatedRequest.GrantType} bound, {OidcConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}");
             }
                 
             if (!_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
             {
                 LogError("auth code bound to another public key", new { _validatedRequest.GrantType });
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, OidcConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
             }
         }
 
@@ -472,21 +472,21 @@ internal class TokenRequestValidator : ITokenRequestValidator
                 LogError("bound refresh token and requires DPoP proof", new { _validatedRequest.GrantType });
                 
                 return (OidcConstants.TokenErrors.InvalidDPoPProof, 
-                    $"{_validatedRequest.GrantType} bound, {OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer}");
+                    $"{_validatedRequest.GrantType} bound, {OidcConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}");
             }
             
             if (!_validatedRequest.Client.RequireClientSecret &&
                 !_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
             {
                 LogError("refresh token bound to another public key", new { _validatedRequest.GrantType });
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, OidcConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
             }
         }
         else
         {
             if (proofPresent)
             {
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, $"{_validatedRequest.GrantType} isn't DPoP bound, {OidcConstants.TokenErrorDescriptions.CantBeUpgradedToDPoP}");
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, $"{_validatedRequest.GrantType} isn't DPoP bound, {OidcConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP}");
             }
         }
 

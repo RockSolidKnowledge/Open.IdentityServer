@@ -35,14 +35,14 @@ public class DPoPProofValidationResult
     /// <summary>
     /// Initialises an invalid DPoP validation result
     /// </summary>
-    /// <param name="validationError">validation error</param>
-    /// <param name="validationErrorDescription">optional extra detail of validation error</param>
+    /// <param name="error">validation error</param>
+    /// <param name="description">optional extra detail of validation error</param>
     /// <returns>instance of <see cref="DPoPProofValidationResult"/> representing invalid result</returns>
-    public static DPoPProofValidationResult Invalid(string validationError = OidcConstants.TokenErrors.InvalidDPoPProof, string? validationErrorDescription = null) => new DPoPProofValidationResult
+    public static DPoPProofValidationResult Invalid(string error = OidcConstants.TokenErrors.InvalidDPoPProof, string description = OidcConstants.DPoPErrorDescriptions.DefaultErrorMessage) => new()
     {
         Thumbprint = null,
-        ValidationError = validationError,
-        ValidationErrorDescription = validationErrorDescription,
+        ValidationError = error,
+        ValidationErrorDescription = description,
     };
 
     /// <summary>

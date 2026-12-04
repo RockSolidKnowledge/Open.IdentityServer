@@ -43,6 +43,7 @@ public class DefaultDPoPProofValidatorTests
 
     public DefaultDPoPProofValidatorTests()
     {
+        fakeOptions = new IdentityServerOptions();
         proofGenerator = new DPoPProofGenerator(timeProvider);
         timeProvider.SetUtcNow(fakeNow);
         
@@ -100,6 +101,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMalformed);
     }
 
     [Fact]
@@ -115,7 +117,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        actual.ValidationErrorDescription.Should().Be(OidcConstants.TokenErrorDescriptions.ClientRequiresDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
     }
 
     [Fact]
@@ -135,6 +137,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.MultipleDPoPHeadersPresent);
     }
     
     [Fact]
@@ -156,6 +159,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.UseDPoPNonce);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimMissing);
 
         ValidateNonceHeaderAdded();
     }
@@ -189,6 +193,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.UseDPoPNonce);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
 
         ValidateNonceHeaderAdded();
     }
@@ -215,6 +220,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.UseDPoPNonce);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
 
         ValidateNonceHeaderAdded();
     }
@@ -245,6 +251,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.UseDPoPNonce);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
 
         ValidateNonceHeaderAdded();
     }
@@ -277,6 +284,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimInvalid);
     }
     
     [Fact]
@@ -306,6 +314,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenReplayDetected);
     }
     
     [Fact]
@@ -331,16 +340,17 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenValidationFailed);
     }
     
     [Theory]
-    [InlineData(nameof(HttpMethod.Get))]
-    [InlineData(nameof(HttpMethod.Put))]
-    [InlineData("invalid_method")]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public async Task ValidateProof_WhenHttpHeaderPresent_AndHtmInvalid_ShouldFail_WithInvalidDPoPProof(string htm)
+    [InlineData(nameof(HttpMethod.Get), OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid)]
+    [InlineData(nameof(HttpMethod.Put), OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid)]
+    [InlineData("invalid_method", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid)]
+    [InlineData(null, OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    [InlineData("", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    [InlineData(" ", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndHtmInvalid_ShouldFail_WithInvalidDPoPProof(string htm, string expectedError)
     {
         const string method = nameof(HttpMethod.Post);
         const string requestUrl = "https://open.identityserver.com/token";
@@ -361,16 +371,17 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(expectedError);
     }
     
     [Theory]
-    [InlineData("https://open.identityserver.com/TOKEN")]
-    [InlineData("https://open.identityserver.com/authorise")]
-    [InlineData("https://samle.site.com/token")]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public async Task ValidateProof_WhenHttpHeaderPresent_AndHtuInvalid_ShouldFail_WithInvalidDPoPProof(string htu)
+    [InlineData("https://open.identityserver.com/TOKEN", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid)]
+    [InlineData("https://open.identityserver.com/authorise", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid)]
+    [InlineData("https://samle.site.com/token", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid)]
+    [InlineData(null, OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    [InlineData("", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    [InlineData(" ", OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndHtuInvalid_ShouldFail_WithInvalidDPoPProof(string htu, string expectedError)
     {
         const string method = nameof(HttpMethod.Post);
         const string requestUrl = "https://open.identityserver.com/token";
@@ -391,6 +402,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(expectedError);
     }
     
     [Fact]
@@ -415,6 +427,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkContainsPrivateKey);
     }
     
     [Fact]
@@ -446,6 +459,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenAthClaimMissing);
     }
     
     [Fact]
@@ -477,14 +491,15 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofTokenAthClaimInvalid);
     }
     
     [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("plain text")]
-    [InlineData("{invalid: json}")]
-    public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithConfirmationClaimMalformed_ShouldFail_WithInvalidDPoPProof(string confirmationClaimValue)
+    [InlineData("", OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimMissing)]
+    [InlineData("   ", OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimMissing)]
+    [InlineData("plain text", OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid)]
+    [InlineData("{invalid: json}", OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid)]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithConfirmationClaimMalformed_ShouldFail_WithInvalidDPoPProof(string confirmationClaimValue, string expectedError)
     {
         const string method = nameof(HttpMethod.Post);
         const string requestUrl = "https://open.identityserver.com/token";
@@ -512,6 +527,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(expectedError);
     }
     
     [Fact]
@@ -543,6 +559,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid);
     }
     
     [Fact]
@@ -577,6 +594,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid);
     }
     
     [Fact]
@@ -707,6 +725,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsValid().Should().BeFalse();
         actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Contain(OidcConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
     }
 
     private void SetupClient(bool requireDpop = false, DPoPTokenExpirationValidationMode validationMode = DPoPTokenExpirationValidationMode.Iat, int iatClockSkew = 5)
