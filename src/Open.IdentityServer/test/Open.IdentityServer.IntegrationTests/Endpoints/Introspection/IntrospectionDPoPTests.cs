@@ -26,7 +26,7 @@ public class IntrospectionDPoPTests: DPoPTests
     {
         ConfigureClient(grantTypes: GrantTypes.ClientCredentials, accessTokenType: tokenType, requireDPoP: dpopRequired);
 
-        ECDsaSecurityKey key = DPoPProofGenerator.CreateDPoPKey();
+        SecurityKey key = DPoPProofGenerator.CreateDPoPKey();
         string keyThumb = DPoPProofGenerator.Thumprint(key);
 
         string accessToken = await GetAccessToken(key);
@@ -60,7 +60,7 @@ public class IntrospectionDPoPTests: DPoPTests
         values.Should().NotContainKey("cnf");
     }
 
-    private async Task<string> GetAccessToken(ECDsaSecurityKey key = null)
+    private async Task<string> GetAccessToken(SecurityKey key = null)
     {
         string proof = null;
 

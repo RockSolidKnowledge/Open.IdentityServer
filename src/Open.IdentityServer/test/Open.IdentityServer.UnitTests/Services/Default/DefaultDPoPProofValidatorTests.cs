@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Models;
@@ -15,8 +16,8 @@ using Open.IdentityServer.Services;
 using Open.IdentityServer.Services.Default;
 using Open.IdentityServer.Storage.Models;
 using Open.IdentityServer.Test.Utilities;
-using Open.IdentityServer.Validation;
 using Xunit;
+using TokenValidationResult = Open.IdentityServer.Validation.TokenValidationResult;
 
 namespace Open.IdentityServer.UnitTests.Services.Default;
 
@@ -641,6 +642,71 @@ public class DefaultDPoPProofValidatorTests
         Mock.Get(replayCache)
             .Verify(x =>
                 x.AddAsync(IdentityServerConstants.ReplayCachePurposes.DPoPJti, testJti, It.Is<DateTimeOffset>(o => o >= minimumCacheExpiry)));
+    }
+    
+    [Theory]
+    [InlineData(SecurityAlgorithms.RsaSha256)]
+    [InlineData(SecurityAlgorithms.RsaSha384)]
+    [InlineData(SecurityAlgorithms.RsaSha512)]
+    [InlineData(SecurityAlgorithms.RsaSsaPssSha256)]
+    [InlineData(SecurityAlgorithms.RsaSsaPssSha384)]
+    [InlineData(SecurityAlgorithms.RsaSsaPssSha512)]
+    [InlineData(SecurityAlgorithms.EcdsaSha256)]
+    [InlineData(SecurityAlgorithms.EcdsaSha384)]
+    [InlineData(SecurityAlgorithms.EcdsaSha512)]
+    public async Task ValidateProof_WhenEachSupportedAlgorithmUsed_AndIsValid_ShouldPass_WithThumbprintReturned(string securityAlg)
+    {
+        const string method = nameof(HttpMethod.Post);
+        const string url = "https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token;
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-10);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey(securityAlg);
+        var dpopProof = proofGenerator.CreateDPoPProof(url, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method, new Uri(url), dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsValid().Should().BeTrue();
+        actual.Thumbprint.Should().Be(DPoPProofGenerator.Thumprint(testKey));
+    }
+    
+    [Theory]
+    [InlineData(SecurityAlgorithms.RsaSha384)]
+    [InlineData(SecurityAlgorithms.RsaSha512)]
+    [InlineData(SecurityAlgorithms.RsaSsaPssSha256)]
+    [InlineData(SecurityAlgorithms.RsaSsaPssSha512)]
+    [InlineData(SecurityAlgorithms.EcdsaSha256)]
+    [InlineData(SecurityAlgorithms.EcdsaSha384)]
+    public async Task ValidateProof_WhenUnsupportedAlgorithmUsed_AndIsValid_ShouldFail_WithInvalidDPoPProof(string securityAlg)
+    {
+        fakeOptions.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha384, SecurityAlgorithms.EcdsaSha512];
+        
+        const string method = nameof(HttpMethod.Post);
+        const string url = "https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token;
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-10);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey(securityAlg);
+        var dpopProof = proofGenerator.CreateDPoPProof(url, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method, new Uri(url), dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsValid().Should().BeFalse();
+        actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
     }
 
     private void SetupClient(bool requireDpop = false, DPoPTokenExpirationValidationMode validationMode = DPoPTokenExpirationValidationMode.Iat, int iatClockSkew = 5)
