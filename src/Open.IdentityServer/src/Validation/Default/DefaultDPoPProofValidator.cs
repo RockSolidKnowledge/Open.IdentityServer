@@ -14,7 +14,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -22,10 +21,11 @@ using Microsoft.IdentityModel.Tokens;
 using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Extensions;
 using Open.IdentityServer.Models;
+using Open.IdentityServer.Services;
 using Open.IdentityServer.Storage.Models;
 using JsonWebKey = Microsoft.IdentityModel.Tokens.JsonWebKey;
 
-namespace Open.IdentityServer.Services.Default;
+namespace Open.IdentityServer.Validation.Default;
 
 /// <summary>
 /// Default DPoP proof validator
@@ -86,7 +86,7 @@ public class DefaultDPoPProofValidator(
         if (dpopProof is { Count: > 1 })
         {
             logger.LogDebug("multiple DPoP headers present should only be one");
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.MultipleDPoPHeadersPresent);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.MultipleDPoPHeadersPresent);
         }
         
         if (dpopProof.IsNullOrEmpty())
@@ -94,7 +94,7 @@ public class DefaultDPoPProofValidator(
             if (client.RequireDPoP && httpContext.GetOriginalRequestPath().EndsWith(Constants.ProtocolRoutePaths.Token))
             {
                 logger.LogDebug("client requires DPoP proof header to be present on token endpoint");
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
             }
             return DPoPProofValidationResult.NotPresent();
         }
@@ -104,7 +104,7 @@ public class DefaultDPoPProofValidator(
         if (string.IsNullOrWhiteSpace(rawProofToken))
         {
             logger.LogDebug("DPoP proof header empty");
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofHeaderMissingOrEmpty);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofHeaderMissingOrEmpty);
         }
 
         return null;
@@ -115,7 +115,7 @@ public class DefaultDPoPProofValidator(
         JsonWebToken? proofToken = ParseProofToken(rawProof);
         if (proofToken == null)
         {
-            return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMalformed) ,null);
+            return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMalformed) ,null);
         }
         
         if (proofToken.TryGetHeaderValue("alg", out string algorithm))
@@ -123,19 +123,19 @@ public class DefaultDPoPProofValidator(
             if (!options.DPoP.SupportedDPoPSigningAlgorithms.Contains(algorithm))
             {
                 logger.LogDebug("DPoP proof signed with '{SigningAlg}' an unsupported algorithm", algorithm);
-                return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm) ,null);
+                return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm) ,null);
             }
         } 
         else 
         {
             logger.LogDebug("DPoP proof header must contain 'alg' claim");
-            return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderAlgMissing) ,null);
+            return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderAlgMissing) ,null);
         }
             
         if (!proofToken.TryGetHeaderValue("jwk", out JsonElement jwkHeader))
         {
             logger.LogDebug("DPoP proof header must contain 'jwk' JSON object");
-            return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkMissing) ,null);
+            return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkMissing) ,null);
         }
         
         try 
@@ -144,15 +144,15 @@ public class DefaultDPoPProofValidator(
             if (proofTokenPublicKey == null || proofTokenPublicKey.HasPrivateKey)
             {
                 logger.LogDebug("DPoP proof header 'jwk' must only contain public key");
-                return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkContainsPrivateKey) ,null);
+                return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkContainsPrivateKey) ,null);
             }
 
-            TokenValidationResult proofTokenValidationResult = await ValidateProofToken(rawProof, proofTokenPublicKey);
+            Microsoft.IdentityModel.Tokens.TokenValidationResult proofTokenValidationResult = await ValidateProofToken(rawProof, proofTokenPublicKey);
 
             if (!proofTokenValidationResult.IsValid)
             {
                 logger.LogDebug(proofTokenValidationResult.Exception, "DPoP proof token validation failed");
-                return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenValidationFailed) ,null);
+                return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenValidationFailed) ,null);
             }
 
             return (null, ValidatedDPoPProof.Init(proofToken, proofTokenPublicKey, proofTokenValidationResult));
@@ -160,7 +160,7 @@ public class DefaultDPoPProofValidator(
         catch (ArgumentException ex)
         {
             logger.LogWarning(ex, "DPoP proof header unreadable, must have value and be valid JWT");
-            return (DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkParsingFailed) ,null);
+            return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkParsingFailed) ,null);
         }
     }
 
@@ -210,13 +210,13 @@ public class DefaultDPoPProofValidator(
         if (string.IsNullOrWhiteSpace(htm) || string.IsNullOrWhiteSpace(htu))
         {
             logger.LogDebug("DPoP '{HtmKey}' & '{HtuKey}' claims must have a value", JwtClaimTypes.DPoPHttpMethod, JwtClaimTypes.DPoPHttpUrl);
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu);
         }
 
         if (!htm.Equals(httpContext.Request.Method, StringComparison.OrdinalIgnoreCase))
         {
             logger.LogDebug("DPoP '{Key}' claim must match request method", JwtClaimTypes.DPoPHttpMethod);
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid);
         }
 
         if (Uri.TryCreate(htu, UriKind.Absolute, out Uri? htuUri) &&
@@ -225,7 +225,7 @@ public class DefaultDPoPProofValidator(
               htuUri.AbsolutePath.Equals(httpContext.Request.Path, StringComparison.Ordinal)))
         {
             logger.LogDebug("DPoP '{Key}' claim must match request URL", JwtClaimTypes.DPoPHttpUrl);
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid);
         }
 
         return null;
@@ -244,13 +244,13 @@ public class DefaultDPoPProofValidator(
             if (string.IsNullOrWhiteSpace(iatClaimValue) || !long.TryParse(iatClaimValue, out long iat))
             {
                 logger.LogDebug("DPoP '{Key}' claim must be a set and be parsable as a long", JwtClaimTypes.IssuedAt);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimMissing);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimMissing);
             }
 
             if (IsIatInvalid(iat, client.DPoPClockSkew))
             {
                 logger.LogDebug("DPoP '{Key}' claim value is invalid", JwtClaimTypes.IssuedAt);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimInvalid);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimInvalid);
             }
         }
 
@@ -270,7 +270,7 @@ public class DefaultDPoPProofValidator(
             {
                 logger.LogDebug("DPoP '{Key}' claim must be a set and be a string value", JwtClaimTypes.Nonce);
                 IssueNonce(httpContext);
-                return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimMissing);
+                return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimMissing);
             }
 
             try
@@ -281,21 +281,21 @@ public class DefaultDPoPProofValidator(
                 {
                     logger.LogDebug("DPoP '{Key}' claim unprotected must be convertable to long", JwtClaimTypes.Nonce);
                     IssueNonce(httpContext);
-                    return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
+                    return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
                 }
                 
                 if (IsIatInvalid(iatFromNonce, options.DPoP.ServerClockSkew))
                 {
                     logger.LogDebug("DPoP '{Key}' claim value is invalid", JwtClaimTypes.IssuedAt);
                     IssueNonce(httpContext);
-                    return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
+                    return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
                 }
             }
             catch (CryptographicException cryptoException)
             {
                 logger.LogDebug(cryptoException, "DPoP '{Key}' claim failed to unprotect value", JwtClaimTypes.IssuedAt);
                 IssueNonce(httpContext);
-                return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
+                return DPoPProofValidationResult.Invalid(OidcConstants.TokenErrors.UseDPoPNonce, description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenNonceClaimInvalid);
             }
         }
 
@@ -311,7 +311,7 @@ public class DefaultDPoPProofValidator(
         if (string.IsNullOrWhiteSpace(jti))
         {
             logger.LogDebug("DPoP '{Key}' claim must have a value", JwtClaimTypes.JwtId);
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenJtiClaimMissing);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenJtiClaimMissing);
         }
         
         //TODO: race condition on non-atomic check and add
@@ -319,7 +319,7 @@ public class DefaultDPoPProofValidator(
         if (await replayCache.ExistsAsync(IdentityServerConstants.ReplayCachePurposes.DPoPJti, jti))
         {
             logger.LogDebug("DPoP '{Key}' replay detected", JwtClaimTypes.JwtId);
-            return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenReplayDetected);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenReplayDetected);
         }
 
         TimeSpan skew = client.DPoPClockSkew;
@@ -350,7 +350,7 @@ public class DefaultDPoPProofValidator(
             if (string.IsNullOrWhiteSpace(ath))
             {
                 logger.LogDebug("DPoP '{Key}' claim must have a value", JwtClaimTypes.DPoPAccessTokenHash);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenAthClaimMissing);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenAthClaimMissing);
             }
             
             byte[] bytes = Encoding.UTF8.GetBytes(validatedAccessToken.Jwt);
@@ -360,7 +360,7 @@ public class DefaultDPoPProofValidator(
             if (!validatedTokenHash.Equals(ath))
             {
                 logger.LogDebug("DPoP '{Key}' claim does not match validated access token hash", JwtClaimTypes.DPoPAccessTokenHash);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPProofTokenAthClaimInvalid);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenAthClaimInvalid);
             }
 
             List<Claim> confirmationClaims = validatedAccessToken.Claims
@@ -370,7 +370,7 @@ public class DefaultDPoPProofValidator(
             if (confirmationClaims.Count > 1)
             {
                 logger.LogDebug("DPoP validated access token has too many '{Key}' claims", JwtClaimTypes.Confirmation);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid);
             }
 
             Claim? confirmationClaim = confirmationClaims.FirstOrDefault();
@@ -378,7 +378,7 @@ public class DefaultDPoPProofValidator(
             if (string.IsNullOrWhiteSpace(confirmationClaim?.Value))
             {
                 logger.LogDebug("DPoP validated access token missing '{Key}' claim", JwtClaimTypes.Confirmation);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimMissing);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimMissing);
             }
 
             string? cnfThumbprint = confirmationClaim.Value.DeserializeDPoPConfirmation();
@@ -386,7 +386,7 @@ public class DefaultDPoPProofValidator(
             if (cnfThumbprint == null || !cnfThumbprint.Equals(validatedDPoPProof.ProofTokenPublicKeyThumbprint, StringComparison.Ordinal))
             {
                 logger.LogDebug("DPoP proof public key differs to validated access token '{Key}' claim", JwtClaimTypes.Confirmation);
-                return DPoPProofValidationResult.Invalid(description: OidcConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid);
+                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid);
             }
         }
 
@@ -415,7 +415,7 @@ public class DefaultDPoPProofValidator(
         return false;
     }
 
-    private string? GetClaim(TokenValidationResult result, string key)
+    private string? GetClaim(Microsoft.IdentityModel.Tokens.TokenValidationResult result, string key)
     {
         if (!result.Claims.TryGetValue(key, out object? value))
         {
@@ -447,7 +447,7 @@ public class DefaultDPoPProofValidator(
         }
     }
 
-    private async Task<TokenValidationResult> ValidateProofToken(string proof, SecurityKey publicKey)
+    private async Task<Microsoft.IdentityModel.Tokens.TokenValidationResult> ValidateProofToken(string proof, SecurityKey publicKey)
     {
         return await Handler.ValidateTokenAsync(proof, new TokenValidationParameters
         {
