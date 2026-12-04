@@ -1,3 +1,6 @@
+// Copyright (c) 2026, Rock Solid Knowledge 
+// Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
+
 using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
