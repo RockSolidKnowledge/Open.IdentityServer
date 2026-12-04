@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using IdentityServer.IntegrationTests.Common;
 using IdentityServer.IntegrationTests.Utility;
+using Microsoft.IdentityModel.Tokens;
 using Open.IdentityServer.Storage.Models;
 using Open.IdentityServer.Test.Utilities;
 using Xunit;
@@ -86,6 +87,23 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
             iat: fakeNow.AddSeconds(50), signingKey: key);
 
         await AssertRedeemCodeWithCorrectProofSucceeds(code, tokenProof, keyThumb);
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task PAR_WhenDPoPProofHeaderPresent_SignedWithUnsupportedAlgorithm_ShouldReturnInvalidDPoPProofError()
+    {
+        ConfigureClient();
+        mockPipeline.Options!.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.RsaSha512];
+
+        var key = DPoPProofGenerator.CreateDPoPKey(SecurityAlgorithms.RsaSha256);
+        var keyThumb = DPoPProofGenerator.Thumprint(key);
+        
+        var parProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.PushedAuthorizatioRequestEndpoint, HttpMethod.Post.Method,
+            iat: fakeNow.AddSeconds(50), signingKey: key, signingAlg: SecurityAlgorithms.RsaSha256);
+        
+        var parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof);
+        await IsBadResponse(parResponse, OidcConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
     }
 
     [Fact]

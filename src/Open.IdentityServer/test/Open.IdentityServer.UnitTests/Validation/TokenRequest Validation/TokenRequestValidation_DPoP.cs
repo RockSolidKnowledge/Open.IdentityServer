@@ -104,7 +104,7 @@ public class TokenRequestValidation_DPoP
 
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        result.ErrorDescription.Should().Contain(OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer);
+        result.ErrorDescription.Should().Contain(OidcConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
     }
 
@@ -286,7 +286,7 @@ public class TokenRequestValidation_DPoP
         
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        result.ErrorDescription.Should().Contain(OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer);
+        result.ErrorDescription.Should().Contain(OidcConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
     }
 
@@ -375,7 +375,7 @@ public class TokenRequestValidation_DPoP
         
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        result.ErrorDescription.Should().Be(OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+        result.ErrorDescription.Should().Be(OidcConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be("other-dpop-key-thumbprint");
     }
 
@@ -419,7 +419,7 @@ public class TokenRequestValidation_DPoP
         
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        result.ErrorDescription.Should().Contain(OidcConstants.TokenErrorDescriptions.CantBeUpgradedToDPoP);
+        result.ErrorDescription.Should().Contain(OidcConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be("dpop-key-thumbprint");
     }
 

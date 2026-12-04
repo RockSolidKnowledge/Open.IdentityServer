@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using IdentityServer.IntegrationTests.Common;
 using IdentityServer.IntegrationTests.Utility;
+using Microsoft.IdentityModel.Tokens;
 using Open.IdentityServer.Models;
 using Open.IdentityServer.Storage.Models;
 using Open.IdentityServer.Test.Utilities;
@@ -68,7 +69,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Be(OidcConstants.TokenErrorDescriptions.ClientRequiresDPoPProof);
+            .Be(OidcConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Contain(OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer);
+            .Contain(OidcConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer);
     }
 
     [Fact]
@@ -226,7 +227,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Contain(OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+            .Contain(OidcConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
     }
 
     [Fact]
@@ -253,7 +254,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Contain(OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+            .Contain(OidcConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
 
         var otherProof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method,
             iat: fakeNow.AddSeconds(10), signingKey: otherKey);
@@ -294,6 +295,32 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetString("access_token").Should().NotBeNullOrEmpty()
             .And.BeAccessToken()
             .WithClaim("cnf", $"{{\"jkt\":\"{keyThumb}\"}}");
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task
+        AuthCode_ValidDPoPProofPresent_AndCodeBoundToPublicKey_AndUnsupportedAlgorithmUsed_ShouldReturnInvalidDPoPProofError()
+    {
+        ConfigureClient();
+        mockPipeline.Options!.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.RsaSha512];
+
+        var key = DPoPProofGenerator.CreateDPoPKey(SecurityAlgorithms.RsaSha256);
+        var keyThumb = DPoPProofGenerator.Thumprint(key);
+
+        var code = await GetAuthorizationCodeAsync("openid api", keyThumb);
+
+        var proof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method,
+            iat: fakeNow.AddSeconds(10), signingKey: key, signingAlg: SecurityAlgorithms.RsaSha256);
+
+        var response = await PerformCodeFlowTokenRequest(code, proof);
+
+        var json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var result = JsonElement.Parse(json);
+
+        result.TryGetProperty("error", out _).Should().BeTrue();
+        result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.TryGetString("error_description").Should().Be(OidcConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
     }
 
     [Fact]
@@ -441,7 +468,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Contain(OidcConstants.TokenErrorDescriptions.CantBeDowngradedToBearer);
+            .Contain(OidcConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer);
     }
 
     [Fact]
@@ -471,7 +498,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Contain(OidcConstants.TokenErrorDescriptions.CantBeUpgradedToDPoP);
+            .Contain(OidcConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP);
     }
 
     // var key = DPoPProofGenerator.CreateDPoPKey();
@@ -517,7 +544,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Contain(OidcConstants.TokenErrorDescriptions.DPoPProofDoesntMatchBound);
+            .Contain(OidcConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
     }
 
     [Theory]
@@ -621,7 +648,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("error", out _).Should().BeTrue();
         result.TryGetString("error").Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         result.TryGetString("error_description").Should()
-            .Be(OidcConstants.TokenErrorDescriptions.ClientRequiresDPoPProof);
+            .Be(OidcConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
     }
 
     [Fact]
