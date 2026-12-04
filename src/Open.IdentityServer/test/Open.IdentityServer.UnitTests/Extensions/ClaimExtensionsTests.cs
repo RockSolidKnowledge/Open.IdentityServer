@@ -2,8 +2,10 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Open.IdentityServer.Extensions;
 using Open.IdentityServer.Stores.Serialization;
@@ -13,6 +15,51 @@ namespace Open.IdentityServer.UnitTests.Extensions;
 
 public class ClaimExtensionsTests
 {
+    [Fact]
+    public void ToClaimsDictionary_WhenJsonClaimValueTypesUsed_ShouldHandleAndProduceCorrectDictionary()
+    {
+        object jsonNull = null;
+        JsonElement jsonNullElement = JsonSerializer.SerializeToElement(jsonNull);
+        
+        int[] jsonAry = [1, 2, 3, 4, 5];
+        JsonElement jsonAryElement = JsonSerializer.SerializeToElement(jsonAry);
+        
+        var jsonObj = new { Data = "SOMEDATA", Veriosn = 1 };
+        JsonElement jsonElement = JsonSerializer.SerializeToElement(jsonObj);
+        
+        IEnumerable<Claim> testClaims = [
+            new("JsonNull", JsonSerializer.Serialize(jsonNull), JsonClaimValueTypes.JsonNull, "FakeIssuer4"),
+            new("JsonNull", JsonSerializer.Serialize(jsonNull), JsonClaimValueTypes.JsonNull, "FakeIssuer4"),
+            new("JsonAry", JsonSerializer.Serialize(jsonAry), JsonClaimValueTypes.JsonArray, "FakeIssuer4"),
+            new("JsonAry", JsonSerializer.Serialize(jsonAry), JsonClaimValueTypes.JsonArray, "FakeIssuer4"),
+            new("Json", JsonSerializer.Serialize(jsonObj), JsonClaimValueTypes.Json, "FakeIssuer4"),
+            new("Json", JsonSerializer.Serialize(jsonObj), JsonClaimValueTypes.Json, "FakeIssuer4"),
+        ];
+
+        var actual = testClaims.ToClaimsDictionary();
+
+        IDictionary<string, object> expected = new Dictionary<string, object>
+        {
+            ["JsonNull"] = (JsonElement) jsonNullElement,
+            ["JsonAry"] = (JsonElement) jsonAryElement,
+            ["Json"] = (JsonElement) jsonElement,
+        };
+
+        actual.Keys.Should().HaveCount(3);
+
+        actual["JsonNull"].Should().BeOfType<JsonElement>();
+        actual["JsonAry"].Should().BeOfType<JsonElement>();
+        actual["Json"].Should().BeOfType<JsonElement>();
+
+        JsonElement actualJsonNull = (JsonElement)actual["JsonNull"];
+        JsonElement actualJsonAry = (JsonElement)actual["JsonAry"];
+        JsonElement actualJson = (JsonElement)actual["Json"];
+        
+        actualJsonNull.GetRawText().Should().BeEquivalentTo(((JsonElement)expected["JsonNull"]).GetRawText());
+        actualJsonAry.GetRawText().Should().BeEquivalentTo(((JsonElement)expected["JsonAry"]).GetRawText());
+        actualJson.GetRawText().Should().BeEquivalentTo(((JsonElement)expected["Json"]).GetRawText());
+    }
+    
     [Fact]
     public void ToClaimsDictionary_WhenDuplicates_ShouldHandleAndProduceCorrectDictionary()
     {

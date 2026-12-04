@@ -29,6 +29,7 @@ using Open.IdentityServer.Extensions;
 using Open.IdentityServer.Hosting.FederatedSignOut;
 using Open.IdentityServer.Services.Default;
 using Microsoft.AspNetCore.DataProtection;
+using Open.IdentityServer.Validation.Default;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -196,6 +197,8 @@ public static class IdentityServerBuilderExtensionsCore
 
         builder.Services.TryAddTransient<IDeviceFlowThrottlingService, DistributedDeviceFlowThrottlingService>();
         builder.Services.AddDistributedMemoryCache();
+        
+        builder.Services.TryAddTransient<IReplayCache, DefaultReplayCache>();
 
         return builder;
     }
@@ -222,6 +225,7 @@ public static class IdentityServerBuilderExtensionsCore
         builder.Services.TryAddTransient<IDeviceAuthorizationRequestValidator, DeviceAuthorizationRequestValidator>();
         builder.Services.TryAddTransient<IDeviceCodeValidator, DeviceCodeValidator>();
         builder.Services.TryAddTransient<IPushedAuthorizationRequestValidator, PushedAuthorizationRequestValidator>();
+        builder.Services.TryAddTransient<IDPoPProofValidator, DefaultDPoPProofValidator>();
         // optional
         builder.Services.TryAddTransient<ICustomTokenValidator, DefaultCustomTokenValidator>();
         builder.Services.TryAddTransient<ICustomAuthorizeRequestValidator, DefaultCustomAuthorizeRequestValidator>();

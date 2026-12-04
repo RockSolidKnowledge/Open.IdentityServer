@@ -342,6 +342,25 @@ internal class TestClients
             },
             new Client
             {
+                ClientName = "Resource Owner Client - Public - DPoP",
+                Enabled = true,
+                ClientId = "roclient.public.dpop",
+                RequireClientSecret = false,
+
+                AllowedGrantTypes = GrantTypes.ResourceOwnerPassword,
+                
+                AllowedScopes =
+                [
+                    "openid", "profile", "resource", "resource2",
+                    "urn:valid.resource:Read", "urn:valid.resource:Write", "urn:valid.resource:All",
+                    "valid:Read", "valid:Write", "valid:All",
+                    "All",
+                ],
+                
+                AllowOfflineAccess = true,
+            },
+            new Client
+            {
                 ClientName = "Resource Owner Client",
                 Enabled = true,
                 ClientId = "roclient_absolute_refresh_expiration_one_time_only",

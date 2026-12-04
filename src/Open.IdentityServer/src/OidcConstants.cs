@@ -343,6 +343,15 @@ public static class OidcConstants
     }
 
     /// <summary>
+    /// Authorize endpoint error descriptions.
+    /// </summary>
+    public static class AuthorizeErrorDescriptions
+    {
+        /// <summary></summary>
+        public const string DPoPProofAndJktMismatch = "DPoP proof and jkt provided don't match";
+    }
+
+    /// <summary>
     /// Token endpoint response parameters.
     /// </summary>
     public static class TokenResponse

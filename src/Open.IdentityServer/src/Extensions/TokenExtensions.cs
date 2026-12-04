@@ -176,4 +176,22 @@ public static class TokenExtensions
         }
         token.Claims.Add(new Claim(JwtClaimTypes.JwtId, CryptoRandom.CreateUniqueId(16, CryptoRandom.OutputFormat.Hex)));
     }
+
+    /// <summary>
+    /// Takes the confirmation value and updates the claims array with its current value
+    /// </summary>
+    /// <param name="token">token to update</param>
+    public static void UpdateConfirmationClaim(this Token token)
+    {
+        if (!string.IsNullOrWhiteSpace(token.Confirmation))
+        {
+            var existingClaims = token.Claims.Where(x => x.Type == JwtClaimTypes.Confirmation).ToList();
+            foreach (var existingClaim in existingClaims)
+            {
+                token.Claims.Remove(existingClaim);
+            }
+            
+            token.Claims.Add(new Claim(JwtClaimTypes.Confirmation, token.Confirmation, JsonClaimValueTypes.Json));
+        }
+    }
 }

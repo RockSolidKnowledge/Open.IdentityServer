@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -34,6 +35,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
     private readonly IResourceOwnerPasswordValidator _resourceOwnerValidator;
     private readonly IProfileService _profile;
     private readonly IDeviceCodeValidator _deviceCodeValidator;
+    private readonly IDPoPProofValidator _dPoPProofValidator;
     private readonly TimeProvider _clock;
     private readonly ITelemetryService _telemetry;
     private readonly ILogger _logger;
@@ -55,6 +57,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
     /// <param name="tokenValidator">The token validator.</param>
     /// <param name="refreshTokenService">The refresh token service used to validate refresh tokens.</param>
     /// <param name="events">The events.</param>
+    /// <param name="dPoPProofValidator">DPoP proof validator</param>
     /// <param name="clock">The clock.</param>
     /// <param name="telemetry">the telemetry service</param>
     /// <param name="logger">The logger.</param>
@@ -70,6 +73,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
         ITokenValidator tokenValidator,
         IRefreshTokenService refreshTokenService,
         IEventService events,
+        IDPoPProofValidator dPoPProofValidator,
         TimeProvider clock,
         ITelemetryService telemetry,
         ILogger<TokenRequestValidator> logger)
@@ -87,6 +91,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
         _resourceStore = resourceStore;
         _tokenValidator = tokenValidator;
         _refreshTokenService = refreshTokenService;
+        _dPoPProofValidator = dPoPProofValidator;
         _events = events;
         _telemetry = telemetry;
     }
@@ -106,7 +111,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
         ClientSecretValidationResult clientValidationResult)
     {
         using var trace = _telemetry.Trace(TelemetryConstants.TraceCategories.Validation, this);
-        
+
         _logger.LogDebug("Start token request validation");
 
         _validatedRequest = new ValidatedTokenRequest
@@ -135,6 +140,17 @@ internal class TokenRequestValidator : ITokenRequestValidator
 
             return Invalid(OidcConstants.TokenErrors.InvalidClient);
         }
+
+        /////////////////////////////////////////////
+        // check DPoP proof
+        /////////////////////////////////////////////
+        DPoPProofValidationResult result = await _dPoPProofValidator.ValidateProof(_validatedRequest.Client);
+        if (!result.IsValid())
+        {
+            LogError("DPoP proof is invalid");
+            return Invalid(result.ValidationError, result.ValidationErrorDescription);
+        }
+        _validatedRequest.ValidatedDPoPProofThumbprint = result.Thumbprint;
 
         /////////////////////////////////////////////
         // check grant type
@@ -305,6 +321,14 @@ internal class TokenRequestValidator : ITokenRequestValidator
                 new { clientId = _validatedRequest.Client.ClientId, codeClient = authCode.ClientId });
             return Invalid(OidcConstants.TokenErrors.InvalidGrant);
         }
+        
+        /////////////////////////////////////////////
+        // ensure bound DPoP thumbprint matches if present
+        /////////////////////////////////////////////
+        if (ValidateBoundAuthCodeDPoPProof(authCode.DPoPKeyThumbprint) is var (error, description))
+        {
+            return Invalid(error, description);
+        }
 
         // remove code from store
         // todo: set to consumed in the future?
@@ -405,10 +429,68 @@ internal class TokenRequestValidator : ITokenRequestValidator
                 new { subjectId = _validatedRequest.AuthorizationCode.Subject.GetSubjectId() });
             return Invalid(OidcConstants.TokenErrors.InvalidGrant);
         }
-
+        
         _logger.LogDebug("Validation of authorization code token request success");
 
         return Valid();
+    }
+    
+    private (string, string)? ValidateBoundAuthCodeDPoPProof(string boundThumbprint)
+    {
+        bool isBound = !string.IsNullOrWhiteSpace(boundThumbprint);
+        bool proofPresent = !string.IsNullOrWhiteSpace(_validatedRequest.ValidatedDPoPProofThumbprint);
+        
+        if (isBound)
+        {
+            if (!proofPresent)
+            {
+                LogError("bound auth code and requires DPoP proof", new { _validatedRequest.GrantType });
+                    
+                return (OidcConstants.TokenErrors.InvalidDPoPProof,
+                    $"{_validatedRequest.GrantType} bound, {ValidationConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}");
+            }
+                
+            if (!_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
+            {
+                LogError("auth code bound to another public key", new { _validatedRequest.GrantType });
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, ValidationConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
+            }
+        }
+
+        return null;
+    }
+
+    private (string, string)? ValidateBoundRefreshTokenDPoPProof(string boundThumbprint)
+    {
+        bool isBound = !string.IsNullOrWhiteSpace(boundThumbprint);
+        bool proofPresent = !string.IsNullOrWhiteSpace(_validatedRequest.ValidatedDPoPProofThumbprint);
+        
+        if (isBound)
+        {
+            if (!proofPresent)
+            {
+                LogError("bound refresh token and requires DPoP proof", new { _validatedRequest.GrantType });
+                
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    $"{_validatedRequest.GrantType} bound, {ValidationConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}");
+            }
+            
+            if (!_validatedRequest.Client.RequireClientSecret &&
+                !_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
+            {
+                LogError("refresh token bound to another public key", new { _validatedRequest.GrantType });
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, ValidationConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
+            }
+        }
+        else
+        {
+            if (proofPresent)
+            {
+                return (OidcConstants.TokenErrors.InvalidDPoPProof, $"{_validatedRequest.GrantType} isn't DPoP bound, {ValidationConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP}");
+            }
+        }
+
+        return null;
     }
 
     private async Task<TokenRequestValidationResult> ValidateClientCredentialsRequestAsync(
@@ -629,6 +711,14 @@ internal class TokenRequestValidator : ITokenRequestValidator
                 LogError("refresh token not authorized for resource");
                 return Invalid(OidcConstants.TokenErrors.InvalidTarget);
             }
+        }
+        
+        /////////////////////////////////////////////
+        // ensure bound DPoP thumbprint matches if present
+        /////////////////////////////////////////////
+        if (ValidateBoundRefreshTokenDPoPProof(result.RefreshToken.DPoPKeyThumbprint) is var (error, description))
+        {
+            return Invalid(error, description);
         }
 
         _validatedRequest.RefreshToken = result.RefreshToken;
