@@ -3,6 +3,8 @@
 
 #nullable enable
 
+using Open.IdentityServer.Validation;
+
 namespace Open.IdentityServer.Models;
 
 /// <summary>
@@ -38,7 +40,7 @@ public class DPoPProofValidationResult
     /// <param name="error">validation error</param>
     /// <param name="description">optional extra detail of validation error</param>
     /// <returns>instance of <see cref="DPoPProofValidationResult"/> representing invalid result</returns>
-    public static DPoPProofValidationResult Invalid(string error = OidcConstants.TokenErrors.InvalidDPoPProof, string description = OidcConstants.DPoPErrorDescriptions.DefaultErrorMessage) => new()
+    public static DPoPProofValidationResult Invalid(string error = OidcConstants.TokenErrors.InvalidDPoPProof, string description = ValidationConstants.DPoPErrorDescriptions.DefaultErrorMessage) => new()
     {
         Thumbprint = null,
         ValidationError = error,

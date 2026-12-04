@@ -11,6 +11,7 @@ using IdentityServer.IntegrationTests.Utility;
 using Microsoft.IdentityModel.Tokens;
 using Open.IdentityServer.Storage.Models;
 using Open.IdentityServer.Test.Utilities;
+using Open.IdentityServer.Validation;
 using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints.PushedAuthorization;
@@ -103,7 +104,7 @@ public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
             iat: fakeNow.AddSeconds(50), signingKey: key, signingAlg: SecurityAlgorithms.RsaSha256);
         
         var parResponse = await SendParRequest(["openid", "api"], dpopProof: parProof);
-        await IsBadResponse(parResponse, OidcConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
+        await IsBadResponse(parResponse, ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
     }
 
     [Fact]

@@ -5,9 +5,8 @@
 
 using System.Threading.Tasks;
 using Open.IdentityServer.Models;
-using Open.IdentityServer.Validation;
 
-namespace Open.IdentityServer.Services;
+namespace Open.IdentityServer.Validation;
 
 /// <summary>
 /// Interface for the DPoP proof validator

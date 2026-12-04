@@ -29,6 +29,7 @@ using Open.IdentityServer.Extensions;
 using Open.IdentityServer.Hosting.FederatedSignOut;
 using Open.IdentityServer.Services.Default;
 using Microsoft.AspNetCore.DataProtection;
+using Open.IdentityServer.Validation.Default;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
