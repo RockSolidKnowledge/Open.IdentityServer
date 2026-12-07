@@ -3,7 +3,11 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
+using System.Security.Claims;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Open.IdentityServer.UnitTests.Common;
@@ -17,6 +21,7 @@ using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Open.IdentityServer;
+using Open.IdentityServer.Stores;
 using Xunit;
 
 namespace Open.IdentityServer.UnitTests.Services.Default;
@@ -26,8 +31,8 @@ public class DefaultTokenServiceTests
     private DefaultTokenService _subject;
 
     private MockClaimsService _mockClaimsService = new MockClaimsService();
-    private MockReferenceTokenStore _mockReferenceTokenStore = new MockReferenceTokenStore();
-    private MockTokenCreationService _mockTokenCreationService = new MockTokenCreationService();
+    private IReferenceTokenStore _mockReferenceTokenStore = Mock.Of<IReferenceTokenStore>();
+    private ITokenCreationService _mockTokenCreationService = Mock.Of<ITokenCreationService>();
     private DefaultHttpContext _httpContext = new DefaultHttpContext();
     private MockSystemClock _mockSystemClock = new MockSystemClock();
     private MockKeyMaterialService _mockKeyMaterialService = new MockKeyMaterialService();
@@ -163,8 +168,7 @@ public class DefaultTokenServiceTests
 
         result.Audiences.Count.Should().Be(0);
     }
-
-
+    
     [Fact]
     public async Task CreateAccessTokenAsync_when_no_session_should_not_include_sid()
     {
@@ -295,6 +299,103 @@ public class DefaultTokenServiceTests
             _subject,
             "CreateAccessTokenAsync"));
         _trace.Verify(t => t.Dispose(), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateSecurityTokenAsync_WhenCalledWithJwtToken_ShouldCreateJwtAccessToken()
+    {
+        const string fakeToken = "fake.token.string";
+        
+        var token = new Token(OidcConstants.TokenTypes.AccessToken)
+        {
+            AccessTokenType = AccessTokenType.Jwt
+        };
+
+        Mock.Get(_mockTokenCreationService)
+            .Setup(x => x.CreateTokenAsync(token))
+            .ReturnsAsync(fakeToken);
+
+        var actual = await _subject.CreateSecurityTokenAsync(token);
+
+        actual.Should().BeEquivalentTo(fakeToken);
+    }
+
+    [Fact]
+    public async Task CreateSecurityTokenAsync_WhenCalledWithReferenceToken_ShouldCreateReferenceToken()
+    {
+        const string fakeToken = "fakeRefString";
+        
+        var token = new Token(OidcConstants.TokenTypes.AccessToken)
+        {
+            AccessTokenType = AccessTokenType.Reference
+        };
+
+        Mock.Get(_mockReferenceTokenStore)
+            .Setup(x => x.StoreReferenceTokenAsync(It.IsAny<Token>()))
+            .ReturnsAsync(fakeToken);
+
+        var actual = await _subject.CreateSecurityTokenAsync(token);
+
+        actual.Should().BeEquivalentTo(fakeToken);
+    }
+
+    [Fact]
+    public async Task CreateSecurityTokenAsync_WhenCalledWithReferenceToken_AndTokenContainsConfirmation_ShouldCreateReferenceToken()
+    {
+        const string fakeToken = "fakeRefString";
+        
+        var token = new Token(OidcConstants.TokenTypes.AccessToken)
+        {
+            Confirmation = "{\"jkt\": \"some.thumb\"}",
+            AccessTokenType = AccessTokenType.Reference
+        };
+
+        Token? tokenValueStored = null;
+        Mock.Get(_mockReferenceTokenStore)
+            .Setup(x => x.StoreReferenceTokenAsync(It.IsAny<Token>()))
+            .Callback<Token>(t => tokenValueStored = t)
+            .ReturnsAsync(fakeToken);
+
+        var actual = await _subject.CreateSecurityTokenAsync(token);
+
+        tokenValueStored.Should().NotBeNull();
+        tokenValueStored.Claims.Should().ContainSingle(x => x.Type == JwtClaimTypes.Confirmation);
+        tokenValueStored.Claims.Should().Contain(x => x.Type == JwtClaimTypes.Confirmation &&
+                                                      x.ValueType == JsonClaimValueTypes.Json &&
+                                                      x.Value == token.Confirmation);
+
+        actual.Should().BeEquivalentTo(fakeToken);
+    }
+
+    [Fact]
+    public async Task CreateSecurityTokenAsync_WhenCalledWithReferenceToken_AndTokenContainsConfirmation_ClaimsAlreadyHasCnfClaim_ShouldCreateReferenceTokenOverridingExistingClaim()
+    {
+        const string fakeToken = "fakeRefString";
+        
+        var token = new Token(OidcConstants.TokenTypes.AccessToken)
+        {
+            Claims = [
+                new Claim(JwtClaimTypes.Confirmation, "{\"jkt\": \"other.thumb\"}", JsonClaimValueTypes.Json),
+            ],
+            Confirmation = "{\"jkt\": \"some.thumb\"}",
+            AccessTokenType = AccessTokenType.Reference
+        };
+
+        Token? tokenValueStored = null;
+        Mock.Get(_mockReferenceTokenStore)
+            .Setup(x => x.StoreReferenceTokenAsync(It.IsAny<Token>()))
+            .Callback<Token>(t => tokenValueStored = t)
+            .ReturnsAsync(fakeToken);
+
+        var actual = await _subject.CreateSecurityTokenAsync(token);
+
+        tokenValueStored.Should().NotBeNull();
+        tokenValueStored.Claims.Should().ContainSingle(x => x.Type == JwtClaimTypes.Confirmation);
+        tokenValueStored.Claims.Should().Contain(x => x.Type == JwtClaimTypes.Confirmation &&
+                                                      x.ValueType == JsonClaimValueTypes.Json &&
+                                                      x.Value == token.Confirmation);
+
+        actual.Should().BeEquivalentTo(fakeToken);
     }
 
     [Fact]
