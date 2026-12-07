@@ -19,7 +19,7 @@ using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints.PushedAuthorization;
 
-public class PushBasedAuthorizationDPoPRequestTests: DPoPTests
+public class PushBasedAuthorizationDPoPRequestTests(ITestOutputHelper testOutputHelper) : DPoPTests(testOutputHelper)
 {
     private const string Category = "PAR Endpoint - DPoP";
     

@@ -20,7 +20,7 @@ using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints.Introspection;
 
-public class IntrospectionDPoPTests: DPoPTests
+public class IntrospectionDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTests(testOutputHelper)
 {
     [Theory]
     [InlineData(AccessTokenType.Jwt, false)] //Optional Client

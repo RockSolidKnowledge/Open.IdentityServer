@@ -19,7 +19,7 @@ using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints.Token;
 
-public class TokenEndpointDPoPTests : DPoPTests
+public class TokenEndpointDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTests(testOutputHelper)
 {
     private const string Category = "Token Endpoint - DPoP";
 
@@ -348,6 +348,7 @@ public class TokenEndpointDPoPTests : DPoPTests
         result.TryGetProperty("access_token", out var accessToken).Should().BeTrue();
 
         var referenceTokenGrant = await referenceTokenStore.GetReferenceTokenAsync(accessToken.ToString());
+        referenceTokenGrant.Should().NotBeNull();
         referenceTokenGrant.DPoPKeyThumbprint.Should().Be(keyThumb);
     }
 
@@ -585,7 +586,7 @@ public class TokenEndpointDPoPTests : DPoPTests
 
         var json = await refreshResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var result = JsonElement.Parse(json);
-
+        
         result.TryGetProperty("error", out _).Should().BeFalse();
         result.TryGetString("token_type").Should().Be("DPoP");
         result.TryGetString("access_token").Should().NotBeNullOrEmpty()

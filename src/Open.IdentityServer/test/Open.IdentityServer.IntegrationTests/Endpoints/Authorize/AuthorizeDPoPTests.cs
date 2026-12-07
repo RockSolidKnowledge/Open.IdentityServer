@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints.Authorize;
 
-public class AuthorizeDPoPTests: DPoPTests
+public class AuthorizeDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTests(testOutputHelper)
 {
     private const string Category = "Authorize Endpoint - DPoP";
 

@@ -20,8 +20,12 @@ using Xunit;
 
 namespace Open.IdentityServer.IntegrationTests.Endpoints;
 
+//All DPoP integration tests need to run as part of the same collection, as the tests are built by modifying a single
+//client registration and should be run sequentially.
+[Collection("DPoP Integration Tests")]
 public abstract class DPoPTests
 {
+    protected readonly ITestOutputHelper testOutputHelper;
     protected readonly IdentityServerPipeline mockPipeline = new();
     protected readonly TimeProvider fakeTimeProvider = TimeProvider.System;
 
@@ -64,8 +68,10 @@ public abstract class DPoPTests
         AllowOfflineAccess = true,
     };
 
-    protected DPoPTests()
+    protected DPoPTests(ITestOutputHelper testOutputHelper)
     {
+        this.testOutputHelper = testOutputHelper;
+        
         dPoPProofGenerator = new DPoPProofGenerator(fakeTimeProvider);
         
         mockPipeline.Clients.Add(DPoPClient);
