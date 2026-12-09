@@ -467,6 +467,14 @@ public class DiscoveryResponseGenerator : IDiscoveryResponseGenerator
                     };
                     webKeys.Add(ecdsaJsonWebKey);
                 }
+                else if (CryptoHelper.GetMlDsaAlgorithm(x509Key.Certificate) is { } mlDsaAlgorithm)
+                {
+                    webKeys.Add(new Models.JsonWebKey
+                    {
+                        kty = "AKP", use = "sig", kid = x509Key.KeyId, x5t = thumbprint, x5c = [cert64],
+                        alg = mlDsaAlgorithm, pub = Base64Url.Encode(x509Key.Certificate.PublicKey.EncodedKeyValue.RawData)
+                    });
+                }
                 else
                 {
                     throw new InvalidOperationException($"key type: {x509Key.PublicKey.GetType().Name} not supported.");
@@ -507,6 +515,29 @@ public class DiscoveryResponseGenerator : IDiscoveryResponseGenerator
                     alg = key.SigningAlgorithm
                 };
                 webKeys.Add(ecdsaJsonWebKey);
+            }
+            else if (key.Key is MlDsaSecurityKey mlDsaKey)
+            {
+                webKeys.Add(new Models.JsonWebKey
+                {
+                    kty = "AKP", use = "sig", kid = mlDsaKey.KeyId, alg = mlDsaKey.MLDsa.Algorithm.Name,
+                    pub = Base64Url.Encode(mlDsaKey.MLDsa.ExportMLDsaPublicKey())
+                });
+            }
+            else if (key.Key is JsonWebKey { Kty: JsonWebAlgorithmsKeyTypes.Akp } akpKey && akpKey.Alg.IsMlDsaAlgorithm())
+            {
+                var mlDsaAlgorithm = CryptoHelper.GetMlDsaAlgorithm(akpKey)
+                    ?? throw new InvalidOperationException($"AKP key {akpKey.Kid} has no ML-DSA alg that matches its pub");
+                webKeys.Add(new Models.JsonWebKey
+                {
+                    kty = "AKP", 
+                    use = akpKey.Use ?? "sig", 
+                    kid = akpKey.Kid,
+                    x5t = akpKey.X5t,
+                    x5c = akpKey.X5c?.Count == 0 ? null : akpKey.X5c.ToArray(),
+                    alg = mlDsaAlgorithm, 
+                    pub = akpKey.Pub
+                });
             }
             else if (key.Key is JsonWebKey jsonWebKey)
             {
