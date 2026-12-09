@@ -350,4 +350,11 @@ internal static class Constants
         public const string P384 = "1.3.132.0.34";
         public const string P521 = "1.3.132.0.35";
     }
+
+    public static class MlDsaOids
+    {
+        public const string MlDsa44 = "2.16.840.1.101.3.4.3.17";
+        public const string MlDsa65 = "2.16.840.1.101.3.4.3.18";
+        public const string MlDsa87 = "2.16.840.1.101.3.4.3.19";
+    }
 }

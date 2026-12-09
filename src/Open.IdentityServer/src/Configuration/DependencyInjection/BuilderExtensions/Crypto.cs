@@ -52,6 +52,11 @@ public static class IdentityServerBuilderExtensionsCrypto
                 throw new InvalidOperationException("Invalid crv value for signing algorithm");
         }
 
+        if (!CryptoHelper.IsValidMlDsaKeyForAlgorithm(credential.Key, credential.Algorithm))
+        {
+            throw new InvalidOperationException("Invalid ML-DSA key for signing algorithm");
+        }
+
         builder.Services.AddSingleton<ISigningCredentialStore>(new InMemorySigningCredentialsStore(credential));
 
         var keyInfo = new SecurityKeyInfo

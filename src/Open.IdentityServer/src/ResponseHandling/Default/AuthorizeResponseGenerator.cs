@@ -98,6 +98,34 @@ public class AuthorizeResponseGenerator : IAuthorizeResponseGenerator
             ?.AddTag(TelemetryConstants.TagConstants.Client, request.Client.ClientId)
             ?.AddTag(TelemetryConstants.TagConstants.GrantType, request.GrantType);
         
+        // Only a client that lists no algorithm, or lists ML-DSA, can get an ML-DSA key; for any other client the key
+        // is not looked up here, so a host whose token service signs elsewhere sees no new lookup.
+        if (request.ResponseType is OidcConstants.ResponseTypes.IdTokenToken or OidcConstants.ResponseTypes.CodeIdToken or OidcConstants.ResponseTypes.CodeIdTokenToken)
+        {
+            var identityTokenAlgorithms = request.Client.AllowedIdentityTokenSigningAlgorithms;
+            if (identityTokenAlgorithms.IsNullOrEmpty() || identityTokenAlgorithms.Any(CryptoHelper.IsMlDsaAlgorithm))
+            {
+                // Refuse before anything is stored: these identity tokens require at_hash or c_hash, and no hash function is standardized for ML-DSA.
+                var credential = await KeyMaterialService.GetSigningCredentialsAsync(identityTokenAlgorithms);
+                if (credential?.Algorithm.IsMlDsaAlgorithm() == true)
+                {
+                    Logger.LogError(
+                        "Cannot return an id_token signed with {Algorithm} for response_type {ResponseType}: it requires at_hash or c_hash, and no hash function is standardized for ML-DSA. List a non-ML-DSA algorithm in AllowedIdentityTokenSigningAlgorithms for client {ClientId}, or register a non-ML-DSA key first.",
+                        credential.Algorithm, 
+                        request.ResponseType, 
+                        request.Client.ClientId
+                    );
+                
+                    return new AuthorizeResponse
+                    {
+                        Request = request,
+                        Error = OidcConstants.AuthorizeErrors.ServerError,
+                        ErrorDescription = "The identity token for this request cannot be signed."
+                    };
+                }
+            }
+        }
+
         if (request.GrantType == GrantType.AuthorizationCode)
         {
             return await CreateCodeFlowResponseAsync(request);
@@ -203,7 +231,7 @@ public class AuthorizeResponseGenerator : IAuthorizeResponseGenerator
                 }
 
                 var algorithm = credential.Algorithm;
-                stateHash = CryptoHelper.CreateHashClaimValue(request.State, algorithm);
+                stateHash = algorithm.IsMlDsaAlgorithm() ? null : CryptoHelper.CreateHashClaimValue(request.State, algorithm);
             }
 
             var tokenRequest = new TokenCreationRequest
@@ -251,7 +279,9 @@ public class AuthorizeResponseGenerator : IAuthorizeResponseGenerator
             }
 
             var algorithm = credential.Algorithm;
-            stateHash = CryptoHelper.CreateHashClaimValue(request.State, algorithm);
+            stateHash = algorithm.IsMlDsaAlgorithm() ?
+                null :
+                CryptoHelper.CreateHashClaimValue(request.State, algorithm);
         }
 
         var code = new AuthorizationCode
