@@ -316,4 +316,60 @@ public class DefaultTokenServiceTests
             "CreateSecurityTokenAsync"));
         _trace.Verify(t => t.Dispose(), Times.Once);
     }
+
+    [Theory]
+    [InlineData("access-token", null)]
+    [InlineData(null, "code")]
+    public async Task CreateIdentityTokenAsync_WithMlDsa_ForAuthorizeRequestThatRequiresAHash_ShouldThrow(
+        string accessTokenToHash, string authorizationCodeToHash)
+    {
+        // A custom authorize response generator that skips the refusal must fail rather than issue a token without the hash.
+        _mockKeyMaterialService.SigningCredentials.Add(new SigningCredentials(CryptoHelper.CreateRsaSecurityKey(), SecurityAlgorithms.MlDsa65));
+        var request = new TokenCreationRequest
+        {
+            ValidatedResources = new ResourceValidationResult(),
+            ValidatedRequest = new ValidatedAuthorizeRequest { Client = new Client() },
+            AccessTokenToHash = accessTokenToHash,
+            AuthorizationCodeToHash = authorizationCodeToHash
+        };
+
+        var act = () => _subject.CreateIdentityTokenAsync(request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*requires at_hash or c_hash*");
+    }
+
+    [Fact]
+    public async Task CreateIdentityTokenAsync_WithMlDsa_ForAuthorizeRequestWithoutHashes_ShouldNotThrow()
+    {
+        _mockKeyMaterialService.SigningCredentials.Add(new SigningCredentials(CryptoHelper.CreateRsaSecurityKey(), SecurityAlgorithms.MlDsa65));
+        var request = new TokenCreationRequest
+        {
+            ValidatedResources = new ResourceValidationResult(),
+            ValidatedRequest = new ValidatedAuthorizeRequest { Client = new Client() },
+            StateHash = "state-hash"
+        };
+
+        var token = await _subject.CreateIdentityTokenAsync(request);
+
+        token.Claims.Should().NotContain(c => c.Type == JwtClaimTypes.StateHash);
+    }
+
+    [Fact]
+    public async Task CreateIdentityTokenAsync_WithMlDsa_ForTokenRequest_ShouldOmitHashClaims()
+    {
+        _mockKeyMaterialService.SigningCredentials.Add(new SigningCredentials(CryptoHelper.CreateRsaSecurityKey(), SecurityAlgorithms.MlDsa65));
+        var request = new TokenCreationRequest
+        {
+            ValidatedResources = new ResourceValidationResult(),
+            ValidatedRequest = new ValidatedTokenRequest { Client = new Client() },
+            AccessTokenToHash = "access-token",
+            AuthorizationCodeToHash = "code",
+            StateHash = "state-hash"
+        };
+
+        var token = await _subject.CreateIdentityTokenAsync(request);
+
+        token.Claims.Select(c => c.Type).Should().NotContain(
+            [JwtClaimTypes.AccessTokenHash, JwtClaimTypes.AuthorizationCodeHash, JwtClaimTypes.StateHash]);
+    }
 }

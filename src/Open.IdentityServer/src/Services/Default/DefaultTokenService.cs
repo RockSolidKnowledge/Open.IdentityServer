@@ -14,6 +14,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Open.IdentityServer.Utility;
+using Open.IdentityServer.Validation;
 
 namespace Open.IdentityServer.Services;
 
@@ -139,20 +140,27 @@ public class DefaultTokenService : ITokenService
         // add iat claim
         claims.Add(new Claim(JwtClaimTypes.IssuedAt, now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
 
+        var includeHashClaims = !signingAlgorithm.IsMlDsaAlgorithm();
+        if (!includeHashClaims && request.ValidatedRequest is ValidatedAuthorizeRequest)
+        {
+            if (request.AccessTokenToHash.IsPresent() || request.AuthorizationCodeToHash.IsPresent())
+                throw new InvalidOperationException($"An identity token that requires at_hash or c_hash cannot be signed with {signingAlgorithm}.");
+        }
+
         // add at_hash claim
-        if (request.AccessTokenToHash.IsPresent())
+        if (includeHashClaims && request.AccessTokenToHash.IsPresent())
         {
             claims.Add(new Claim(JwtClaimTypes.AccessTokenHash, CryptoHelper.CreateHashClaimValue(request.AccessTokenToHash, signingAlgorithm)));
         }
 
         // add c_hash claim
-        if (request.AuthorizationCodeToHash.IsPresent())
+        if (includeHashClaims && request.AuthorizationCodeToHash.IsPresent())
         {
             claims.Add(new Claim(JwtClaimTypes.AuthorizationCodeHash, CryptoHelper.CreateHashClaimValue(request.AuthorizationCodeToHash, signingAlgorithm)));
         }
 
         // add s_hash claim
-        if (request.StateHash.IsPresent())
+        if (includeHashClaims && request.StateHash.IsPresent())
         {
             claims.Add(new Claim(JwtClaimTypes.StateHash, request.StateHash));
         }

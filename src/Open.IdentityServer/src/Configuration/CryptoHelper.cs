@@ -1,4 +1,5 @@
 ﻿// Copyright (c) Brock Allen & Dominick Baier. All rights reserved.
+// Modified by Rock Solid Knowledge Ltd. Copyright in modifications 2026, Rock Solid Knowledge Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 using Microsoft.IdentityModel.Tokens;
@@ -182,6 +183,28 @@ public static class CryptoHelper
                crv == JsonWebKeyECTypes.P521;
     }
 
+    /// <summary>
+    /// Returns <see langword="true"/> if the algorithm is an ML-DSA algorithm (ML-DSA-44, ML-DSA-65 or ML-DSA-87)
+    /// </summary>
+    /// <param name="algorithm">The algorithm to check.</param>
+    /// <returns><see langword="true"/> if the algorithm is an ML-DSA algorithm; otherwise, <see langword="false"/>.</returns>
+    internal static bool IsMlDsaAlgorithm(this string algorithm)
+    {
+        return algorithm is SecurityAlgorithms.MlDsa44 or SecurityAlgorithms.MlDsa65 or SecurityAlgorithms.MlDsa87;
+    }
+
+    // Valid when neither the key nor the algorithm is ML-DSA, or when both name the same parameter set.
+    internal static bool IsValidMlDsaKeyForAlgorithm(SecurityKey key, string algorithm)
+    {
+        var keyAlgorithm = GetMlDsaAlgorithm(key);
+        if (keyAlgorithm == null && key is not JsonWebKey { Kty: JsonWebAlgorithmsKeyTypes.Akp })
+        {
+            return !algorithm.IsMlDsaAlgorithm();
+        }
+
+        return keyAlgorithm == algorithm;
+    }
+
     internal static string GetRsaSigningAlgorithmValue(IdentityServerConstants.RsaSigningAlgorithm value)
     {
         return value switch
@@ -236,6 +259,46 @@ public static class CryptoHelper
         }
 
         return certificate;
+    }
+
+    internal static string GetMlDsaAlgorithm(X509Certificate2 certificate) => certificate.PublicKey.Oid.Value switch
+    {
+        Constants.MlDsaOids.MlDsa44 => SecurityAlgorithms.MlDsa44,
+        Constants.MlDsaOids.MlDsa65 => SecurityAlgorithms.MlDsa65,
+        Constants.MlDsaOids.MlDsa87 => SecurityAlgorithms.MlDsa87,
+        _ => null
+    };
+
+    internal static string GetMlDsaAlgorithm(SecurityKey key) => key switch
+    {
+        MlDsaSecurityKey mlDsaKey => mlDsaKey.MLDsa.Algorithm.Name,
+        X509SecurityKey x509Key => GetMlDsaAlgorithm(x509Key.Certificate),
+        JsonWebKey { Kty: JsonWebAlgorithmsKeyTypes.Akp } jsonWebKey => GetMlDsaAlgorithm(jsonWebKey),
+        _ => null
+    };
+
+    // RFC 9964 requires alg on an AKP key; pub must then have that parameter set's public key size.
+    private static string GetMlDsaAlgorithm(JsonWebKey key)
+    {
+        var parameterSet = key.Alg switch
+        {
+            SecurityAlgorithms.MlDsa44 => MLDsaAlgorithm.MLDsa44,
+            SecurityAlgorithms.MlDsa65 => MLDsaAlgorithm.MLDsa65,
+            SecurityAlgorithms.MlDsa87 => MLDsaAlgorithm.MLDsa87,
+            _ => null
+        };
+
+        if (parameterSet == null || key.Pub == null) return null;
+
+        try
+        {
+            return Base64UrlEncoder.DecodeBytes(key.Pub).Length == parameterSet.PublicKeySizeInBytes ? parameterSet.Name : null;
+        }
+        catch (FormatException)
+        {
+            // A pub that is not base64url does not match either, and the caller's error then names the key.
+            return null;
+        }
     }
 }
 

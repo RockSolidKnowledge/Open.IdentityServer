@@ -61,6 +61,9 @@ public class DefaultClientConfigurationValidator : IClientConfigurationValidator
 
             await ValidatePropertiesAsync(context);
             if (context.IsValid == false) return;
+
+            await ValidateIdentityTokenSigningAlgorithmsAsync(context);
+            if (context.IsValid == false) return;
         }
     }
 
@@ -173,6 +176,28 @@ public class DefaultClientConfigurationValidator : IClientConfigurationValidator
                     }
                     return Task.CompletedTask;
                 }
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Validates the identity token signing algorithms against the flows the client may use.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    protected virtual Task ValidateIdentityTokenSigningAlgorithmsAsync(ClientConfigurationValidationContext context)
+    {
+        // code id_token needs c_hash and id_token token needs at_hash; an implicit client that may not receive
+        // access tokens via the browser can only request id_token, which needs neither.
+        var mayRequireHashClaims = context.Client.AllowedGrantTypes.Contains(GrantType.Hybrid) ||
+                                   context.Client.AllowedGrantTypes.Contains(GrantType.Implicit) && context.Client.AllowAccessTokensViaBrowser;
+        if (mayRequireHashClaims)
+        {
+            var mlDsa = context.Client.AllowedIdentityTokenSigningAlgorithms?.FirstOrDefault(CryptoHelper.IsMlDsaAlgorithm);
+            if (mlDsa != null)
+            {
+                context.SetError($"{mlDsa} cannot sign identity tokens that need at_hash or c_hash (hybrid flow, or implicit flow with access tokens via the browser)");
             }
         }
 
