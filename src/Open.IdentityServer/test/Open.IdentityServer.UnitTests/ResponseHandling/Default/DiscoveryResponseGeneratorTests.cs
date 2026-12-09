@@ -541,8 +541,9 @@ public class DiscoveryResponseGeneratorTests
         
         var actual = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/", "https://open.ids.url");
 
+        // ML-DSA signs tokens but is not a default request object algorithm.
         actual.Should().ContainKey(OidcConstants.Discovery.RequestObjectSigningAlgorithmsSupported)
-            .WhoseValue.Should().BeEquivalentTo(IdentityServerConstants.SupportedSigningAlgorithms);
+            .WhoseValue.Should().BeEquivalentTo(IdentityServerConstants.SupportedSigningAlgorithms.Where(algorithm => !algorithm.IsMlDsaAlgorithm()));
     }
 
     [Fact]
