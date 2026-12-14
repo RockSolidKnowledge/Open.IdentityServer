@@ -98,6 +98,21 @@ See :ref:`Pushed Authorization Requests <refPushedAuthorizationTopic>` for the c
 * ``PushedAuthorization.Expiration``
     The default lifetime of a pushed authorization request URI. Defaults to 600 seconds (10 minutes).
 
+DPoP
+^^^^
+
+* ``DPoP.ProofTokenValidityDuration``
+    Duration for which a proof's issuance time or server-issued nonce is
+    considered valid. Defaults to one minute.
+* ``DPoP.ServerClockSkew``
+    Clock skew allowed when validating a server-issued DPoP nonce.
+    Defaults to zero.
+* ``DPoP.SupportedDPoPSigningAlgorithms``
+    Allowed proof signing algorithms. Defaults to ``RS256``, ``RS384``,
+    ``RS512``, ``PS256``, ``PS384``, ``PS512``, ``ES256``, ``ES384``
+    and ``ES512``. A non-empty list is also published in discovery as
+    ``dpop_signing_alg_values_supported``.
+
 Events
 ^^^^^^
 Allows configuring if and which events should be submitted to a registered event sink. See :ref:`here <refEvents>` for more information on events.

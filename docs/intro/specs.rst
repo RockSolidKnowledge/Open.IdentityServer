@@ -29,3 +29,4 @@ OAuth 2.0
 * JWT Secured Authorization Request (`draft <https://tools.ietf.org/html/draft-ietf-oauth-jwsreq>`_)
 * Resource Indicators for OAuth 2.0 (`RFC 8707 <https://tools.ietf.org/html/rfc8707>`_)
 * OAuth 2.0 Pushed Authorization Requests (`RFC 9126 <https://tools.ietf.org/html/rfc9126>`_)
+* Demonstrating Proof of Possession (`RFC 9449 <https://www.rfc-editor.org/rfc/rfc9449>`_) — PAR and token endpoint proof handling and authorization-code binding; see :ref:`DPoP <refDPoP>` for scope and limitations.

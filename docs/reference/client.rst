@@ -100,6 +100,22 @@ Token
     If set, the prefix client claim types will be prefixed with. Defaults to `client_`. The intent is to make sure they don't accidentally collide with user claims.
 ``PairWiseSubjectSalt``
     Salt value used in pair-wise subjectId generation for users of this client.
+``RequireDPoP``
+    Requires a DPoP proof at the token endpoint. Defaults to ``false``.
+``DPoPClockSkew``
+    Allowed clock skew when validating a proof's ``iat`` claim. Defaults
+    to five minutes.
+``DPoPValidationMode``
+    Controls proof freshness validation. Defaults to ``Iat``.
+
+    ``Iat`` validates the proof's ``iat`` claim.
+
+    ``Nonce`` validates a server-issued ``nonce`` claim.
+
+    ``IatAndNonce`` validates both claims.
+
+    ``Custom`` performs neither of these freshness checks; custom
+    validation is needed if freshness protection is required.
 
 Consent Screen
 ^^^^^^^^^^^^^^
@@ -129,6 +145,3 @@ Unused :ref:`Compatibility <refCompatibility>` Properties
 ``PollingInterval``
 ``CoordinateLifetimeWithUserSession``
 ``InitiateLoginUri``
-``DPoPClockSkew``
-``DPoPValidationMode``
-``RequireDPoP``
