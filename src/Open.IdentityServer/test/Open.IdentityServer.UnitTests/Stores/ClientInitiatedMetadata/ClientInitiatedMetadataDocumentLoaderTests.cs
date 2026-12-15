@@ -109,6 +109,26 @@ public class ClientInitiatedMetadataDocumentLoaderTests
         cachedEntry.Object.Value.Should().Be(expectedClient);
         cachedEntry.Object.AbsoluteExpirationRelativeToNow.Should().Be(TimeSpan.FromSeconds(expectedCacheDuration));
     }
+    
+    [Fact]
+    public async Task
+        Load_when_called_with_uri_that_references_a_client_metadata_document_should_load_and_map_to_client_and_remove_from_loader()
+    {
+        CancellationToken ct = new CancellationToken(false); 
+        Uri documentUri = new Uri("https://identityserver.com/clients/hrApp.json");
+
+        Client expectedClient = SetupWithCaching(documentUri, null, false);
+        
+        var sut = CreateSut();
+        
+        SetupCachedEntry(sut, documentUri);
+
+        Client? client = await sut.Load(documentUri,ct);
+        
+        client.Should().Be(expectedClient);
+        
+        sut.Loaders.Count.Should().Be(0);
+    }
 
     private Mock<ICacheEntry> SetupCachedEntry(ClientInitiatedMetadataDocumentLoader sut, Uri documentUri)
     {
@@ -137,6 +157,49 @@ public class ClientInitiatedMetadataDocumentLoaderTests
             .Returns(expectedClient);
 
         return expectedClient;
+    }
+    
+    private Client SetupToObserveNoConcurrentLoad(Uri documentUri , Task<GetClientMetadataDocumentResult> loadResult)
+    {
+        ClientMetadataDocument expectedMetadataDocument = new ClientMetadataDocument();
+        Client expectedClient = new Client();
+
+        documentClient.Setup(dc => dc.GetDocument(documentUri, CancellationToken.None))
+            .Returns(loadResult);
+
+        mapper.Setup(m => m.Map(It.IsAny<ClientMetadataDocument>()))
+            .Returns(expectedClient);
+
+        return expectedClient;
+    }
+    
+    [Fact]
+    public async Task
+        Load_when_called_twice_with_same_uri_concurrently_and_not_in_cache__should_only_load_once()
+    {
+        CancellationToken ct = new CancellationToken(false); 
+        Uri documentUri = new Uri("https://identityserver.com/clients/hrApp.json");
+        string expectedDocumentText = $$"""
+                                        {
+                                            "client_name":"test"
+                                        }
+                                       """;
+        TaskCompletionSource<GetClientMetadataDocumentResult> load = new ();
+        SetupToObserveNoConcurrentLoad(documentUri, load.Task);
+        
+        var sut = CreateSut();
+
+        SetupCachedEntry(sut, documentUri);
+        
+        ValueTask<Client?> firstLoad = sut.Load(documentUri,ct);
+        ValueTask<Client?> secondLoad = sut.Load(documentUri, ct);
+
+        sut.Loaders.Count.Should().Be(1);
+        load.SetResult(new GetClientMetadataDocumentResult(expectedDocumentText,TimeSpan.FromSeconds(10),false));
+
+        await Task.WhenAll([firstLoad.AsTask(), secondLoad.AsTask()]);
+        
+        documentClient.Verify(dc => dc.GetDocument(documentUri,ct),Times.Once);
     }
     
     [Fact]

@@ -60,7 +60,7 @@ public class ClientInitiatedMetadataDocumentLoader(
     /// Contains the dictionary of inflight Client lookups, this is used
     /// to ensure only 1 inflight request is ever occurring for a given URI
     /// </summary>
-    public readonly ConcurrentDictionary<Uri, Task<Client>> Loaders = new();
+    public readonly ConcurrentDictionary<Uri, Lazy<Task<Client?>>> Loaders = new();
 
     /// <summary>
     /// Creates the key used to cache a CIMD client
@@ -69,19 +69,28 @@ public class ClientInitiatedMetadataDocumentLoader(
     /// <returns>the cache key</returns>
     public string CreateCacheKey(Uri clientReference) => $"cimd:{clientReference}";
     
-    private async ValueTask<Client?> LoadClient(Uri clientReference, CancellationToken ct)
+    private async Task<Client?> LoadClient(Uri clientReference, CancellationToken ct)
     {
-
-        string cacheKey = CreateCacheKey(clientReference);
-        if(cache.TryGetValue( cacheKey,out Client? cachedClient))
+     return await Loaders.GetOrAdd(clientReference,  cr => new Lazy<Task<Client?>>(async () => 
         {
-            return cachedClient;
-        }
+            try
+            {
+                string cacheKey = CreateCacheKey(cr);
+                if(cache.TryGetValue( cacheKey,out Client? cachedClient))
+                {
+                    return cachedClient;
+                }
         
-        return await LoadAndCache(clientReference, ct);
+                return await LoadAndCache(cr,cacheKey, ct);
+            }
+            finally
+            {
+                 Loaders.TryRemove(cr, out _);
+            }
+        })).Value;
     }
 
-    private async ValueTask<Client?> LoadAndCache(Uri clientReference, CancellationToken ct)
+    private async Task<Client?> LoadAndCache(Uri clientReference, string cacheKey , CancellationToken ct)
     {
         GetClientMetadataDocumentResult getDocumentResult = await documentClient
             .GetDocument(clientReference, ct);
@@ -101,9 +110,17 @@ public class ClientInitiatedMetadataDocumentLoader(
             return client;
         }
         
-        using ICacheEntry entry = cache.CreateEntry(CreateCacheKey(clientReference));
-        entry.Value = client;
+        TimeSpan ttl = CalculateCacheDuration(getDocumentResult);
 
+        using ICacheEntry entry = cache.CreateEntry(cacheKey);
+        entry.Value = client;
+        entry.AbsoluteExpirationRelativeToNow = ttl;
+
+        return client;
+    }
+
+    private TimeSpan CalculateCacheDuration(GetClientMetadataDocumentResult getDocumentResult)
+    {
         TimeSpan ttl = options.ClientInitiatedMetadataDocuments.Caching.Default;
         if (getDocumentResult.TimeToLive != null)
         {
@@ -112,16 +129,13 @@ public class ClientInitiatedMetadataDocumentLoader(
             {
                 ttl = options.ClientInitiatedMetadataDocuments.Caching.Minimum;
             }
-
+            
             if (ttl > options.ClientInitiatedMetadataDocuments.Caching.Maximum)
             {
                 ttl = options.ClientInitiatedMetadataDocuments.Caching.Maximum;
             }
-
         }
 
-        entry.AbsoluteExpirationRelativeToNow = ttl;
-
-        return client;
+        return ttl;
     }
 }
