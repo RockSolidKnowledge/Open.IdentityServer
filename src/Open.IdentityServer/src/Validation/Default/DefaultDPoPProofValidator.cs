@@ -219,10 +219,10 @@ public class DefaultDPoPProofValidator(
             return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid);
         }
 
-        if (Uri.TryCreate(htu, UriKind.Absolute, out Uri? htuUri) &&
-            !(htuUri.Scheme.Equals(httpContext.Request.Scheme, StringComparison.OrdinalIgnoreCase) &&
-              htuUri.Authority.Equals(httpContext.Request.Host.ToString(), StringComparison.OrdinalIgnoreCase) &&
-              htuUri.AbsolutePath.Equals(httpContext.Request.Path, StringComparison.Ordinal)))
+        if (!Uri.TryCreate(htu, UriKind.Absolute, out var htuUri) ||
+            !htuUri.Scheme.Equals(httpContext.Request.Scheme, StringComparison.OrdinalIgnoreCase) ||
+            !htuUri.Authority.Equals(httpContext.Request.Host.ToString(), StringComparison.OrdinalIgnoreCase) ||
+            !htuUri.AbsolutePath.Equals(httpContext.Request.Path, StringComparison.Ordinal))
         {
             logger.LogDebug("DPoP '{Key}' claim must match request URL", JwtClaimTypes.DPoPHttpUrl);
             return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid);

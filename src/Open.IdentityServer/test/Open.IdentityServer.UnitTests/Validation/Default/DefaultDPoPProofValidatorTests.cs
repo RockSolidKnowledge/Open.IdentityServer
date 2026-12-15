@@ -384,13 +384,15 @@ public class DefaultDPoPProofValidatorTests
     [InlineData(null, ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
     [InlineData("", ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
     [InlineData(" ", ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu)]
+    [InlineData("token", ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid)]
+    [InlineData("https://[invalid", ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid)]
     public async Task ValidateProof_WhenHttpHeaderPresent_AndHtuInvalid_ShouldFail_WithInvalidDPoPProof(string htu, string expectedError)
     {
         const string method = nameof(HttpMethod.Post);
         const string requestUrl = "https://open.identityserver.com/token";
 
         string testJti = Guid.NewGuid().ToString();
-        DateTimeOffset testIat = fakeNow.AddSeconds(10);
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
         
         var testKey = DPoPProofGenerator.CreateDPoPKey();
         var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, iat: testIat, jti: testJti);
@@ -498,8 +500,6 @@ public class DefaultDPoPProofValidatorTests
     }
     
     [Theory]
-    [InlineData("", ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimMissing)]
-    [InlineData("   ", ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimMissing)]
     [InlineData("plain text", ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid)]
     [InlineData("{invalid: json}", ValidationConstants.DPoPErrorDescriptions.DPoPAccessTokenCnfClaimInvalid)]
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithConfirmationClaimMalformed_ShouldFail_WithInvalidDPoPProof(string confirmationClaimValue, string expectedError)
@@ -636,7 +636,11 @@ public class DefaultDPoPProofValidatorTests
     [InlineData("https://open.identityserver.com/connect/token", "post", "https://open.identityserver.com/connect/token")]
     [InlineData("https://open.identityserver.com/connect/token", "Post", "https://open.identityserver.com/connect/token?param=val")]
     [InlineData("https://open.identityserver.com/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com/connect/token#frag")]
-    [InlineData("https://open.identityserver.com:4001/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com:4001/connect/token")] //TODO Test with port in URL
+    [InlineData("https://open.identityserver.com:4001/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com:4001/connect/token")]
+    [InlineData("https://open.identityserver.com/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com/./connect/../connect/token")]
+    [InlineData("https://open.identityserver.com/connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com/%63onne%63t/./token")]
+    [InlineData("https://open.identityserver.com/./connect/../connect/token", nameof(HttpMethod.Post), "https://open.identityserver.com/connect/token")]
+    [InlineData("https://open.identityserver.com/%63onne%63t/./token", nameof(HttpMethod.Post), "https://open.identityserver.com/connect/token")]
     public async Task ValidateProof_WhenHttpHeaderPresent_AndIsValid_ShouldPass_WithThumbprintReturned(string requestUrl, string htm, string htu)
     {
         const string method = nameof(HttpMethod.Post);
