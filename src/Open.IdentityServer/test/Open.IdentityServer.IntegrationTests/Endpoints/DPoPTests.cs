@@ -72,7 +72,7 @@ public abstract class DPoPTests
     {
         this.testOutputHelper = testOutputHelper;
         
-        dPoPProofGenerator = new DPoPProofGenerator(fakeTimeProvider);
+        dPoPProofGenerator = new DPoPProofGenerator();
         
         mockPipeline.Clients.Add(DPoPClient);
 

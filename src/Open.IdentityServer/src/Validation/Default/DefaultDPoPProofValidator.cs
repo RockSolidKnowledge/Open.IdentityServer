@@ -213,7 +213,7 @@ public class DefaultDPoPProofValidator(
             return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMissingHtmOrHtu);
         }
 
-        if (!htm.Equals(httpContext.Request.Method, StringComparison.OrdinalIgnoreCase))
+        if (!htm.Equals(httpContext.Request.Method, StringComparison.Ordinal))
         {
             logger.LogDebug("DPoP '{Key}' claim must match request method", JwtClaimTypes.DPoPHttpMethod);
             return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtmClaimInvalid);
@@ -234,19 +234,18 @@ public class DefaultDPoPProofValidator(
     private DPoPProofValidationResult? ValidateIatIfRequired(Client client, ValidatedDPoPProof validatedDPoPProof)
     {
         // Validate IAT
+        string? iatClaimValue = GetClaim(validatedDPoPProof.ProofTokenValidationResult, JwtClaimTypes.IssuedAt);
+            
+        if (string.IsNullOrWhiteSpace(iatClaimValue) || !long.TryParse(iatClaimValue, out long iat))
+        {
+            logger.LogDebug("DPoP '{Key}' claim must be a set and be parsable as a long", JwtClaimTypes.IssuedAt);
+            return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimMissing);
+        }
         
         if (client.DPoPValidationMode is 
             DPoPTokenExpirationValidationMode.Iat or 
             DPoPTokenExpirationValidationMode.IatAndNonce)
         {
-            string? iatClaimValue = GetClaim(validatedDPoPProof.ProofTokenValidationResult, JwtClaimTypes.IssuedAt);
-            
-            if (string.IsNullOrWhiteSpace(iatClaimValue) || !long.TryParse(iatClaimValue, out long iat))
-            {
-                logger.LogDebug("DPoP '{Key}' claim must be a set and be parsable as a long", JwtClaimTypes.IssuedAt);
-                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenIatClaimMissing);
-            }
-
             if (IsIatInvalid(iat, client.DPoPClockSkew))
             {
                 logger.LogDebug("DPoP '{Key}' claim value is invalid", JwtClaimTypes.IssuedAt);

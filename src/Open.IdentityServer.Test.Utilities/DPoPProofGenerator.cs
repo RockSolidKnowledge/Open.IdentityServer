@@ -8,7 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Open.IdentityServer.Test.Utilities;
 
-public class DPoPProofGenerator(TimeProvider timeProvider)
+public class DPoPProofGenerator
 {
     public static SecurityKey CreateDPoPKey(string algorithm = SecurityAlgorithms.EcdsaSha256) =>
         GenerateSecurityKey(algorithm);
@@ -78,8 +78,12 @@ public class DPoPProofGenerator(TimeProvider timeProvider)
             ["jti"] = jti ?? Guid.NewGuid().ToString("N"),
             ["htm"] = method,
             ["htu"] = url,
-            ["iat"] = (iat ?? timeProvider.GetUtcNow()).ToUnixTimeSeconds(),
         };
+
+        if (iat != null)
+        {
+            payload["iat"] = iat.Value.ToUnixTimeSeconds();
+        }
 
         if (nonce != null)
         {
