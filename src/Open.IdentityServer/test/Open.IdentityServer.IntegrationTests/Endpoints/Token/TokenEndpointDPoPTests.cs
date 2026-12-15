@@ -503,18 +503,6 @@ public class TokenEndpointDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
             .Contain(ValidationConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP);
     }
 
-    // var key = DPoPProofGenerator.CreateDPoPKey();
-    // var proof = dPoPProofGenerator.CreateDPoPProof(IdentityServerPipeline.TokenEndpoint, HttpMethod.Post.Method, iat: fakeNow.AddSeconds(10), signingKey: key);
-    //     
-    // var data = new Dictionary<string, string>
-    // {
-    //     { "grant_type", "client_credentials" },
-    //     { "client_id", DPoPClient.ClientId },
-    //     { "client_secret", "secret" },
-    // };
-    //
-    // var tokenResponse = await PerformTokenRequest(data, proof);
-
     [Fact]
     [Trait("Category", Category)]
     public async Task RefreshToken_WhenBound_AndPublicClient_AndProofDifferentPublicKey_ShouldReturnInvalidDPoPProof()

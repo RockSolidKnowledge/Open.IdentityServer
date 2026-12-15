@@ -12,7 +12,7 @@ namespace Open.IdentityServer.ResponseHandling;
 public class TokenResponse
 {
     /// <summary>
-    /// Get or sets the token type value, Bearer or BPoP
+    /// Gets or sets the token type value, Bearer or DPoP
     /// </summary>
     public string TokenType { get; set; }
 

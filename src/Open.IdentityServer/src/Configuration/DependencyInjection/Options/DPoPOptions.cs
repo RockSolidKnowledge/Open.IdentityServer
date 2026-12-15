@@ -14,7 +14,7 @@ namespace Open.IdentityServer.Configuration;
 public class DPoPOptions
 {
     /// <summary>
-    /// Sets or gets the duration a DPoP proof toke will be considered valid for.
+    /// Sets or gets the duration a DPoP proof token will be considered valid for.
     /// </summary>
     /// <value>defaults to 1 minute</value>
     public TimeSpan ProofTokenValidityDuration { get; set; } = TimeSpan.FromMinutes(1);

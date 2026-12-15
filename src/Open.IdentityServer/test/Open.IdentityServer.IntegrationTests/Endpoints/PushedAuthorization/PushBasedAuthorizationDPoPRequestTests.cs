@@ -12,7 +12,7 @@ using AwesomeAssertions;
 using IdentityServer.IntegrationTests.Common;
 using IdentityServer.IntegrationTests.Utility;
 using Microsoft.IdentityModel.Tokens;
-using Open.IdentityServer.Storage.Models;
+using Open.IdentityServer.Models;
 using Open.IdentityServer.Test.Utilities;
 using Open.IdentityServer.Validation;
 using Xunit;

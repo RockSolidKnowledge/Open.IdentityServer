@@ -325,9 +325,9 @@ internal class TokenRequestValidator : ITokenRequestValidator
         /////////////////////////////////////////////
         // ensure bound DPoP thumbprint matches if present
         /////////////////////////////////////////////
-        if (ValidateBoundAuthCodeDPoPProof(authCode.DPoPKeyThumbprint) is var (error, description))
+        if (ValidateBoundAuthCodeDPoPProof(authCode.DPoPKeyThumbprint) is { } dPoPValidationResult)
         {
-            return Invalid(error, description);
+            return Invalid(dPoPValidationResult.Error, dPoPValidationResult.ErrorDescription);
         }
 
         // remove code from store
@@ -435,7 +435,7 @@ internal class TokenRequestValidator : ITokenRequestValidator
         return Valid();
     }
     
-    private (string, string)? ValidateBoundAuthCodeDPoPProof(string boundThumbprint)
+    private ValidationResult ValidateBoundAuthCodeDPoPProof(string boundThumbprint)
     {
         bool isBound = !string.IsNullOrWhiteSpace(boundThumbprint);
         bool proofPresent = !string.IsNullOrWhiteSpace(_validatedRequest.ValidatedDPoPProofThumbprint);
@@ -445,22 +445,28 @@ internal class TokenRequestValidator : ITokenRequestValidator
             if (!proofPresent)
             {
                 LogError("bound auth code and requires DPoP proof", new { _validatedRequest.GrantType });
-                    
-                return (OidcConstants.TokenErrors.InvalidDPoPProof,
-                    $"{_validatedRequest.GrantType} bound, {ValidationConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}");
+                return new ValidationResult
+                {
+                    Error = OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    ErrorDescription = $"{_validatedRequest.GrantType} bound, {ValidationConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}"
+                };
             }
                 
             if (!_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
             {
                 LogError("auth code bound to another public key", new { _validatedRequest.GrantType });
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, ValidationConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
+                return new ValidationResult
+                {
+                    Error = OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    ErrorDescription = ValidationConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound
+                };
             }
         }
 
         return null;
     }
 
-    private (string, string)? ValidateBoundRefreshTokenDPoPProof(string boundThumbprint)
+    private ValidationResult ValidateBoundRefreshTokenDPoPProof(string boundThumbprint)
     {
         bool isBound = !string.IsNullOrWhiteSpace(boundThumbprint);
         bool proofPresent = !string.IsNullOrWhiteSpace(_validatedRequest.ValidatedDPoPProofThumbprint);
@@ -470,23 +476,33 @@ internal class TokenRequestValidator : ITokenRequestValidator
             if (!proofPresent)
             {
                 LogError("bound refresh token and requires DPoP proof", new { _validatedRequest.GrantType });
-                
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, 
-                    $"{_validatedRequest.GrantType} bound, {ValidationConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}");
+                return new ValidationResult
+                {
+                    Error = OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    ErrorDescription = $"{_validatedRequest.GrantType} bound, {ValidationConstants.DPoPErrorDescriptions.CantBeDowngradedToBearer}"
+                };
             }
             
             if (!_validatedRequest.Client.RequireClientSecret &&
                 !_validatedRequest.ValidatedDPoPProofThumbprint.Equals(boundThumbprint, StringComparison.Ordinal))
             {
                 LogError("refresh token bound to another public key", new { _validatedRequest.GrantType });
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, ValidationConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound);
+                return new ValidationResult
+                {
+                    Error = OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    ErrorDescription = ValidationConstants.DPoPErrorDescriptions.DPoPProofDoesntMatchBound
+                };
             }
         }
         else
         {
             if (proofPresent)
             {
-                return (OidcConstants.TokenErrors.InvalidDPoPProof, $"{_validatedRequest.GrantType} isn't DPoP bound, {ValidationConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP}");
+                return new ValidationResult
+                {
+                    Error = OidcConstants.TokenErrors.InvalidDPoPProof, 
+                    ErrorDescription = $"{_validatedRequest.GrantType} isn't DPoP bound, {ValidationConstants.DPoPErrorDescriptions.CantBeUpgradedToDPoP}"
+                };
             }
         }
 
@@ -716,9 +732,9 @@ internal class TokenRequestValidator : ITokenRequestValidator
         /////////////////////////////////////////////
         // ensure bound DPoP thumbprint matches if present
         /////////////////////////////////////////////
-        if (ValidateBoundRefreshTokenDPoPProof(result.RefreshToken.DPoPKeyThumbprint) is var (error, description))
+        if (ValidateBoundRefreshTokenDPoPProof(result.RefreshToken.DPoPKeyThumbprint) is { } dPoPValidationResult)
         {
-            return Invalid(error, description);
+            return Invalid(dPoPValidationResult.Error, dPoPValidationResult.ErrorDescription);
         }
 
         _validatedRequest.RefreshToken = result.RefreshToken;

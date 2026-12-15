@@ -462,10 +462,10 @@ public class DefaultDPoPProofValidator(
             ValidTypes = ["dpop+jwt"],
             ValidAlgorithms = options.DPoP.SupportedDPoPSigningAlgorithms,
             
-            // CryptoProviderFactory = new CryptoProviderFactory
-            // {
-            //     CacheSignatureProviders = false,
-            // },
+            CryptoProviderFactory = new CryptoProviderFactory
+            {
+                CacheSignatureProviders = false,
+            },
         });
     }
 
