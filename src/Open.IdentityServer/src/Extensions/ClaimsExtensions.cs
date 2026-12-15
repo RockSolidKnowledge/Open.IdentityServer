@@ -105,15 +105,6 @@ internal static class ClaimsExtensions
     {
         return claims.Select(x => new Claim(x.Type, x.Value, x.ValueType, x.Issuer)).ToArray();
     }
-
-    public static string[] GetDPoPThumbprintConfirmation(this IEnumerable<Claim> claims)
-    {
-        return claims
-            .Where(x => x.Type == JwtClaimTypes.Confirmation)?
-            .Select(x => x.Value.DeserializeDPoPConfirmation())
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .ToArray();
-    }
     
     public static string DeserializeDPoPConfirmation(this string confirmationClaimValue, ILogger logger = null)
     {

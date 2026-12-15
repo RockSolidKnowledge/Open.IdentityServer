@@ -349,7 +349,13 @@ public class TokenEndpointDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
 
         var referenceTokenGrant = await referenceTokenStore.GetReferenceTokenAsync(accessToken.ToString());
         referenceTokenGrant.Should().NotBeNull();
-        referenceTokenGrant.DPoPKeyThumbprint.Should().Be(keyThumb);
+
+        referenceTokenGrant.Confirmation.Should().NotBeNullOrWhiteSpace();
+        
+        Dictionary<string, string> storeCnf =
+            JsonSerializer.Deserialize<Dictionary<string, string>>(referenceTokenGrant.Confirmation);
+        
+        storeCnf["jkt"].Should().Be(keyThumb);
     }
 
     [Fact]
