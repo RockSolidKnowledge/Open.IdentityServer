@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -20,6 +21,7 @@ using Open.IdentityServer.Test.Utilities;
 using Open.IdentityServer.Validation;
 using Open.IdentityServer.Validation.Default;
 using Xunit;
+using JsonWebKey = Microsoft.IdentityModel.Tokens.JsonWebKey;
 using TokenValidationResult = Open.IdentityServer.Validation.TokenValidationResult;
 
 namespace Open.IdentityServer.UnitTests.Validation.Default;
@@ -463,6 +465,77 @@ public class DefaultDPoPProofValidatorTests
         actual.ValidationErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkContainsPrivateKey);
     }
     
+    [Theory]
+    [InlineData(true, false, false, false, false, false)]
+    [InlineData(false, true, false, false, false, false)]
+    [InlineData(false, false, true, false, false, false)]
+    [InlineData(false, false, false, true, false, false)]
+    [InlineData(false, false, false, false, true, false)]
+    [InlineData(false, false, false, false, false, true)]
+    [InlineData(true, false, true, false, false, true)]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndKeyInHeaderContainsPartialRsaPrivateKey_ShouldFail(bool d, bool dp, bool dq, bool p, bool q, bool qi)
+    {
+        const string method = "POST";
+        const string requestUrl = "https://open.identityserver.com/token";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey(SecurityAlgorithms.RsaSha256);
+
+        JsonWebKey testJwk = JsonWebKeyConverter.ConvertFromSecurityKey(testKey);
+        
+        var privateMembers = new Dictionary<string, object>();
+        if (d)  privateMembers.Add("d", testJwk.D);
+        if (dp) privateMembers.Add("dp", testJwk.DP);
+        if (dq) privateMembers.Add("dq", testJwk.DQ);
+        if (p)  privateMembers.Add("p", testJwk.P);
+        if (q)  privateMembers.Add("q", testJwk.Q);
+        if (qi) privateMembers.Add("qi", testJwk.QI);
+
+        var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, signingAlg: SecurityAlgorithms.RsaSha256, partialPrivate: privateMembers);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsValid().Should().BeFalse();
+        actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkContainsPrivateKey);
+    }
+    
+    [Fact]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndJwkTypeIsUnsupported_ShouldFail()
+    {
+        const string method = "POST";
+        const string requestUrl = "https://open.identityserver.com/token";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey(SecurityAlgorithms.RsaSha256);
+        
+        var privateMembers = new Dictionary<string, object> { { "kty", "InvalidKeyTyp" } };
+
+        var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, signingAlg: SecurityAlgorithms.RsaSha256, partialPrivate: privateMembers);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsValid().Should().BeFalse();
+        actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkUnsupportedTypeFailed);
+    }
+    
     [Fact]
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithMissingAth_ShouldFail_WithInvalidDPoPProof()
     {
@@ -739,6 +812,36 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenUnsupportedAlgorithmUsed_AndIsValid_ShouldFail_WithInvalidDPoPProof(string securityAlg)
     {
         fakeOptions.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha384, SecurityAlgorithms.EcdsaSha512];
+        
+        const string method = "POST";
+        const string url = "https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token;
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-10);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey(securityAlg);
+        var dpopProof = proofGenerator.CreateDPoPProof(url, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method, new Uri(url), dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsValid().Should().BeFalse();
+        actual.ValidationError.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ValidationErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
+    }
+    
+    [Theory]
+    [InlineData(SecurityAlgorithms.HmacSha256)]
+    [InlineData(SecurityAlgorithms.HmacSha384)]
+    [InlineData(SecurityAlgorithms.HmacSha512)]
+    public async Task ValidateProof_WhenSymetricAlgorithmUsed_AndIsValid_ShouldFail_WithInvalidDPoPProof(string securityAlg)
+    {
+        fakeOptions.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.HmacSha256, SecurityAlgorithms.HmacSha384, SecurityAlgorithms.HmacSha512];
         
         const string method = "POST";
         const string url = "https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token;

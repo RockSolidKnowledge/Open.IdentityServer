@@ -22,7 +22,6 @@ using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Extensions;
 using Open.IdentityServer.Models;
 using Open.IdentityServer.Services;
-using Open.IdentityServer.Storage.Models;
 using JsonWebKey = Microsoft.IdentityModel.Tokens.JsonWebKey;
 
 namespace Open.IdentityServer.Validation.Default;
@@ -120,9 +119,15 @@ public class DefaultDPoPProofValidator(
         
         if (proofToken.TryGetHeaderValue("alg", out string algorithm))
         {
-            if (!options.DPoP.SupportedDPoPSigningAlgorithms.Contains(algorithm))
+            if (!IdentityServerConstants.SupportedSigningAlgorithms.Contains(algorithm))
             {
                 logger.LogDebug("DPoP proof signed with '{SigningAlg}' an unsupported algorithm", algorithm);
+                return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm) ,null);
+            }
+            
+            if (!options.DPoP.SupportedDPoPSigningAlgorithms.Contains(algorithm))
+            {
+                logger.LogDebug("DPoP proof signed with '{SigningAlg}' a disabled algorithm", algorithm);
                 return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm) ,null);
             }
         } 
@@ -137,30 +142,45 @@ public class DefaultDPoPProofValidator(
             logger.LogDebug("DPoP proof header must contain 'jwk' JSON object");
             return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkMissing) ,null);
         }
-        
-        try 
+
+        try
         {
             JsonWebKey? proofTokenPublicKey = jwkHeader.Deserialize<JsonWebKey>();
-            if (proofTokenPublicKey == null || proofTokenPublicKey.HasPrivateKey)
+
+            if (proofTokenPublicKey == null || proofTokenPublicKey.ContainsPrivateKeyMaterial())
             {
                 logger.LogDebug("DPoP proof header 'jwk' must only contain public key");
-                return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkContainsPrivateKey) ,null);
+                return (
+                    DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions
+                        .DPoPProofTokenHeaderJwkContainsPrivateKey), null);
             }
 
-            Microsoft.IdentityModel.Tokens.TokenValidationResult proofTokenValidationResult = await ValidateProofToken(rawProof, proofTokenPublicKey);
+            Microsoft.IdentityModel.Tokens.TokenValidationResult proofTokenValidationResult =
+                await ValidateProofToken(rawProof, proofTokenPublicKey);
 
             if (!proofTokenValidationResult.IsValid)
             {
                 logger.LogDebug(proofTokenValidationResult.Exception, "DPoP proof token validation failed");
-                return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenValidationFailed) ,null);
+                return (
+                    DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions
+                        .DPoPProofTokenValidationFailed), null);
             }
 
             return (null, ValidatedDPoPProof.Init(proofToken, proofTokenPublicKey, proofTokenValidationResult));
         }
+        catch (UnsupportedJwkTypeException ex)
+        {
+            logger.LogWarning(ex, "DPoP jwk header type unsupported, must be either 'RSA', 'EC', or 'AKP'");
+            return (
+                DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions
+                    .DPoPProofTokenHeaderJwkUnsupportedTypeFailed), null);
+        }
         catch (ArgumentException ex)
         {
             logger.LogWarning(ex, "DPoP proof header unreadable, must have value and be valid JWT");
-            return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkParsingFailed) ,null);
+            return (
+                DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions
+                    .DPoPProofTokenHeaderJwkParsingFailed), null);
         }
     }
 

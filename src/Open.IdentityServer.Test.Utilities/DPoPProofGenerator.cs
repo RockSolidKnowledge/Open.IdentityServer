@@ -38,7 +38,8 @@ public class DPoPProofGenerator
         string? accessToken = null,
         string? typ = "dpop+jwt",
         bool includeJwk = true,
-        bool includeWholeKey = false)
+        bool includeWholeKey = false,
+        Dictionary<string, object>? partialPrivate = null)
     {
         signingKey ??= CreateDPoPKey(signingAlg);
 
@@ -61,8 +62,18 @@ public class DPoPProofGenerator
                 ["n"] = headerJwk.N,
                 ["e"] = headerJwk.E,
             },
+            "oct" => new Dictionary<string, object?>
+            {
+                ["kty"] = headerJwk.Kty,
+                ["k"] = headerJwk.K,
+            },
             _ => throw new NotSupportedException($"Unsupported JWK type: {headerJwk.Kty}")
         };
+
+        foreach (var partial in partialPrivate ?? new Dictionary<string, object>())
+        {
+            publicJwk[partial.Key] = partial.Value;
+        }
 
         var header = new Dictionary<string, object>
         {
@@ -108,17 +119,22 @@ public class DPoPProofGenerator
     {
         return securityAlg switch
         {
-            (SecurityAlgorithms.RsaSha256) => new RsaSecurityKey(RSA.Create(2048)),
-            (SecurityAlgorithms.RsaSha384) => new RsaSecurityKey(RSA.Create(2048)),
-            (SecurityAlgorithms.RsaSha512) => new RsaSecurityKey(RSA.Create()),
+            SecurityAlgorithms.RsaSha256 => new RsaSecurityKey(RSA.Create(2048)),
+            SecurityAlgorithms.RsaSha384 => new RsaSecurityKey(RSA.Create(2048)),
+            SecurityAlgorithms.RsaSha512 => new RsaSecurityKey(RSA.Create()),
             
-            (SecurityAlgorithms.RsaSsaPssSha256) => new RsaSecurityKey(RSA.Create(2048)),
-            (SecurityAlgorithms.RsaSsaPssSha384) => new RsaSecurityKey(RSA.Create(2048)),
-            (SecurityAlgorithms.RsaSsaPssSha512) => new RsaSecurityKey(RSA.Create(2048)),
+            SecurityAlgorithms.RsaSsaPssSha256 => new RsaSecurityKey(RSA.Create(2048)),
+            SecurityAlgorithms.RsaSsaPssSha384 => new RsaSecurityKey(RSA.Create(2048)),
+            SecurityAlgorithms.RsaSsaPssSha512 => new RsaSecurityKey(RSA.Create(2048)),
             
-            (SecurityAlgorithms.EcdsaSha256) => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP256)),
-            (SecurityAlgorithms.EcdsaSha384) => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP384)),
-            (SecurityAlgorithms.EcdsaSha512) => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP521)),
+            SecurityAlgorithms.EcdsaSha256 => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP256)),
+            SecurityAlgorithms.EcdsaSha384 => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP384)),
+            SecurityAlgorithms.EcdsaSha512 => new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP521)),
+
+            // Unsupported Key Algorithms
+            SecurityAlgorithms.HmacSha256 => new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32)),
+            SecurityAlgorithms.HmacSha384 => new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(48)),
+            SecurityAlgorithms.HmacSha512 => new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64)),
             
             _ => throw new ArgumentOutOfRangeException(securityAlg)
         };

@@ -22,6 +22,7 @@ public class ValidationConstants
         public const string DPoPProofTokenHeaderAlgMissing = "DPoP proof header doesn't contain 'alg' claim";
         public const string DPoPProofTokenHeaderJwkMissing = "DPoP proof header doesn't contain 'jwk' JSON object";
         public const string DPoPProofTokenHeaderJwkParsingFailed = "DPoP proof header 'jwk' malformed";
+        public const string DPoPProofTokenHeaderJwkUnsupportedTypeFailed = "DPoP proof header 'jwk' of unsupported type";
         public const string DPoPProofTokenHeaderJwkContainsPrivateKey = "DPoP proof header 'jwk' must not contain private key";
         public const string DPoPProofTokenValidationFailed = "DPoP proof token validation failed";
         public const string DPoPProofTokenMissingHtmOrHtu = "DPoP Proof missing 'htm' or 'htu' claim";
