@@ -519,6 +519,34 @@ public class DefaultDPoPProofValidatorTests
     }
     
     [Fact]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndJwkFailsToDeserializeToJsonWebKey_ShouldFail()
+    {
+        const string method = "POST";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey(SecurityAlgorithms.RsaSha256);
+        
+        var privateMembers = new Dictionary<string, object> { { "n", 123_456 } };
+
+        var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, signingAlg: SecurityAlgorithms.RsaSha256, partialPrivate: privateMembers);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsError.Should().BeTrue();
+        actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkParsingFailed);
+    }
+    
+    [Fact]
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithMissingAth_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";

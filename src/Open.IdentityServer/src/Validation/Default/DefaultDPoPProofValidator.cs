@@ -170,7 +170,7 @@ public class DefaultDPoPProofValidator(
                 DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions
                     .DPoPProofTokenHeaderJwkUnsupportedTypeFailed), null);
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is ArgumentException or JsonException)
         {
             logger.LogWarning(ex, "DPoP proof header unreadable, must have value and be valid JWT");
             return (
