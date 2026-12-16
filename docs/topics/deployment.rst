@@ -80,7 +80,9 @@ Server-issued DPoP nonces use ASP.NET Core data protection. Instances must
 share compatible data protection keys and application configuration so that
 a nonce issued by one instance can be validated by another.
 
-DPoP proofs contain the target request URL. When using a reverse proxy,
-configure trusted forwarded headers and request path handling so
-Open.IdentityServer sees the intended external scheme, host and path. Only
-trust forwarded headers from known proxies.
+DPoP proofs contain the external target request URL. Configure trusted
+forwarded headers and request path handling before Open.IdentityServer so
+it sees the external scheme, host and path. Restore any proxy-stripped
+prefix as the request path base. For path-based mutual TLS, the proof uses
+the original external mTLS endpoint path, not the internally rewritten path.
+Only trust forwarded headers from known proxies.

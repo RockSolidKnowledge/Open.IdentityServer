@@ -44,10 +44,12 @@ If you want to take full control over the rendering of the discovery (and jwks) 
 interface (or derive from our default implementation).
 
 DPoP signing algorithms
-^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^
 
 When ``DPoP.SupportedDPoPSigningAlgorithms`` is non-empty, the discovery
-document includes ``dpop_signing_alg_values_supported``. Clients can use
-this list to select a supported signing algorithm for their DPoP proofs.
+document publishes that configured list as
+``dpop_signing_alg_values_supported``. Configure only algorithms supported
+by the validator; the published list is not filtered against its supported
+algorithms.
 
 See :ref:`IdentityServer options <refOptions>` for the default algorithms.

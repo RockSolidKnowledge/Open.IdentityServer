@@ -106,16 +106,17 @@ Token
     Allowed clock skew when validating a proof's ``iat`` claim. Defaults
     to five minutes.
 ``DPoPValidationMode``
-    Controls proof freshness validation. Defaults to ``Iat``.
+    Controls proof freshness validation. Defaults to ``Iat``. The ``iat``
+    claim is required in every mode.
 
-    ``Iat`` validates the proof's ``iat`` claim.
+    ``Iat`` checks the proof's issuance time.
 
-    ``Nonce`` validates a server-issued ``nonce`` claim.
+    ``Nonce`` checks a server-issued ``nonce``.
 
-    ``IatAndNonce`` validates both claims.
+    ``IatAndNonce`` checks both.
 
-    ``Custom`` performs neither of these freshness checks; custom
-    validation is needed if freshness protection is required.
+    ``Custom`` performs neither freshness check; custom validation is
+    needed to provide freshness protection.
 
 Consent Screen
 ^^^^^^^^^^^^^^

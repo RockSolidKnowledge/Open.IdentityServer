@@ -25,9 +25,12 @@ Authorization code flow
 A client using DPoP with an authorization code can:
 
 #. Generate a key pair and keep the private key secure.
-#. Send the public key's JWK SHA-256 thumbprint as ``dpop_jkt`` in the
-   :ref:`authorization request <refAuthorize>`, or send a proof to the
-   :ref:`pushed authorization endpoint <refPushedAuthorization>`.
+#. Bind the authorization code to the public key using one of these methods:
+   * Send its JWK SHA-256 thumbprint as ``dpop_jkt`` in the
+     :ref:`authorization request <refAuthorize>`.
+   * Send ``dpop_jkt``, a ``DPoP`` proof header, or both to the
+     :ref:`pushed authorization endpoint <refPushedAuthorization>`.
+     If both are supplied, the thumbprint must match the proof's public key.
 #. Redeem the authorization code at the token endpoint with a new proof
    signed by the same private key.
 #. Send the resulting access token and a new DPoP proof to the API.
@@ -43,9 +46,13 @@ Proofs and nonces
 ^^^^^^^^^^^^^^^^^
 
 A DPoP proof is a signed JWT supplied in the ``DPoP`` HTTP header. It
-identifies the public key, HTTP method and target URL, and contains a
-unique identifier. Depending on the client configuration, it also contains
-an issuance time, a server-issued nonce, or both.
+contains the public key, HTTP method, target URL, unique identifier and
+issuance time. A server-issued nonce is also required in nonce-based
+validation modes.
+
+The ``htm`` claim must match the request method, including case. The
+``htu`` claim identifies the external request URL without its query string
+or fragment.
 
 Create a new proof for every request. In particular, a proof for the PAR
 endpoint cannot be reused at the token endpoint.
@@ -86,6 +93,15 @@ and authentication settings for its flow.
 See :ref:`IdentityServer options <refOptions>` and :ref:`client
 configuration <refClient>` for the available settings and defaults.
 
+DPoP and mutual TLS
+^^^^^^^^^^^^^^^^^^
+
+Mutual TLS can authenticate a client while DPoP binds its access token.
+When a valid DPoP proof is supplied, its confirmation value replaces any
+existing confirmation value, including a certificate confirmation. The
+resulting token is DPoP-bound, not certificate-bound. APIs must validate
+the DPoP binding.
+
 Calling an API
 ^^^^^^^^^^^^^^
 
@@ -112,15 +128,21 @@ it is not enabled by issuing DPoP-bound tokens.
 Refresh tokens
 ^^^^^^^^^^^^^^
 
-A DPoP-bound refresh token requires a proof when it is redeemed. Public
-clients must use the bound key. Confidential clients can use a different key
-when redeeming the refresh token. An unbound refresh token cannot be upgraded
-to DPoP during redemption.
+When a refresh token is issued with a DPoP proof, this implementation
+requires a proof when the refresh token is redeemed. If the client does
+not require a client secret, the proof must use the original key.
+Otherwise, it can use a different key. An unbound refresh token cannot
+be upgraded to DPoP during redemption.
+
+RFC 9449 binds public-client refresh tokens to the DPoP key, but describes
+confidential-client refresh tokens as bound to the authenticated client
+rather than the DPoP key.
 
 Deployment
 ^^^^^^^^^^
 
 In a multi-instance deployment, share the replay cache and ASP.NET Core data
 protection keys between instances. Configure trusted reverse proxies so the
-server sees the external request scheme and host used in the proof's ``htu``
-claim. See :ref:`DPoP deployment considerations <refDPoPDeployment>`.
+server sees the external request scheme, host and path, including any path
+base. For path-based mutual TLS, the proof must use the external mTLS
+endpoint path. See :ref:`DPoP deployment considerations <refDPoPDeployment>`.

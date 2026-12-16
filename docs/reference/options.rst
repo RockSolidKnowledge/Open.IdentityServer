@@ -110,7 +110,7 @@ DPoP
 * ``DPoP.SupportedDPoPSigningAlgorithms``
     Allowed proof signing algorithms. Defaults to ``RS256``, ``RS384``,
     ``RS512``, ``PS256``, ``PS384``, ``PS512``, ``ES256``, ``ES384``
-    and ``ES512``. A non-empty list is also published in discovery as
+    and ``ES512``. The configured list is published in discovery as
     ``dpop_signing_alg_values_supported``.
 
 Events
