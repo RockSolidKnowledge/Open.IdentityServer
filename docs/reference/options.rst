@@ -85,7 +85,7 @@ Authentication
     If set, will require frame-src CSP headers being emitting on the end session callback endpoint which renders iframes to clients for front-channel signout notification. Defaults to true.
 
 * ``CoordinateClientLifetimesWithUserSession``
-    If set, refresh token lifetimes will be tied to the users' session. This setting can be overridden at the client level. Defaults to ``false``.
+    If set, revocable tokens are coordinated with the user session. This setting can be overridden at the client level. Defaults to ``false``.
 
 Pushed Authorization Requests
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

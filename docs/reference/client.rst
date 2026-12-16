@@ -59,6 +59,11 @@ Authentication/Logout
 ``UserSsoLifetime`` `added in 2.3`
     The maximum duration (in seconds) since the last time the user authenticated. Defaults to ``null``.
     You can adjust the lifetime of a session token to control when and how often a user is required to reenter credentials instead of being silently authenticated, when using a web application.
+``CoordinateLifetimeWithUserSession`` `added in 3.0`
+    Controls whether this client's revocable tokens are coordinated with
+    the user session. When ``null`` (the default), uses
+    ``Authentication.CoordinateClientLifetimesWithUserSession``. See
+    :ref:`Server-Side Sessions <refServerSideSessions>`.
 
 Token
 ^^^^^
@@ -127,7 +132,6 @@ Unused :ref:`Compatibility <refCompatibility>` Properties
 ^^^^^^^^^^^
 ``CibaLifetime``
 ``PollingInterval``
-``CoordinateLifetimeWithUserSession``
 ``InitiateLoginUri``
 ``DPoPClockSkew``
 ``DPoPValidationMode``
