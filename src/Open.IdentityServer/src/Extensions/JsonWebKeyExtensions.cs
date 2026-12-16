@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Open.IdentityServer.Extensions;
@@ -9,21 +11,29 @@ namespace Open.IdentityServer.Extensions;
 public static class JsonWebKeyExtensions
 {
     /// <summary>
-    /// Checks if <see cref="JsonWebKey"/> contains any private key material. Only supports 'RSA', 'EC', and 'AKP' key
+    /// Checks if <see cref="JsonElement"/> that represents JWK contains any private key material. Only supports 'RSA', 'EC', and 'AKP' key
     /// types
     /// </summary>
-    /// <param name="jwk"></param>
+    /// <param name="jwkJson"><see cref="JsonElement"/> object initialised using JWK json</param>
     /// <returns><see langword="true"/> if any private key material is detected, <see langword="false"/> if none</returns>
-    public static bool ContainsPrivateKeyMaterial(this JsonWebKey jwk)
+    public static bool JsonWebKeyJsonContainsPrivateKeyMaterial(this JsonElement jwkJson)
     {
-        return jwk.Kty switch
+        var keyType = jwkJson.GetProperty(JsonWebKeyParameterNames.Kty).GetString();
+
+        if (keyType != JsonWebAlgorithmsKeyTypes.RSA &&
+            keyType != JsonWebAlgorithmsKeyTypes.EllipticCurve &&
+            keyType != JsonWebAlgorithmsKeyTypes.Akp)
         {
-            JsonWebAlgorithmsKeyTypes.RSA => jwk.D != null || jwk.DP != null || jwk.DQ != null || jwk.P != null ||
-                                             jwk.Q != null || jwk.QI != null,
-            JsonWebAlgorithmsKeyTypes.EllipticCurve => jwk.D != null,
-            JsonWebAlgorithmsKeyTypes.Akp => !string.IsNullOrEmpty(jwk.Priv),
-            _ => throw new UnsupportedJwkTypeException(jwk.Kty),
-        };
+            throw new UnsupportedJwkTypeException(keyType);
+        }
+        
+        string[] privateParameters = [
+            JsonWebKeyParameterNames.D, JsonWebKeyParameterNames.DP, JsonWebKeyParameterNames.DQ,
+            JsonWebKeyParameterNames.P, JsonWebKeyParameterNames.Q, JsonWebKeyParameterNames.QI,
+            JsonWebKeyParameterNames.Oth, JsonWebKeyParameterNames.Priv, JsonWebKeyParameterNames.K,
+        ];
+        
+        return privateParameters.Any(name => jwkJson.TryGetProperty(name, out _));
     }
 }
 

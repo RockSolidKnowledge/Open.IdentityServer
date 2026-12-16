@@ -870,7 +870,7 @@ public class DefaultDPoPProofValidatorTests
         actual.Should().NotBeNull();
         actual.IsError.Should().BeTrue();
         actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        actual.ErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
+        actual.ErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHeaderJwkUnsupportedTypeFailed);
     }
     
     [Fact]
