@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Moq;
@@ -718,5 +719,88 @@ public class TokenRequestValidation_DPoP
 
         result.IsError.Should().BeFalse();
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be(fakeThumbprint);
+    }
+    
+    // When existing Confirmation value (e.g. MTLS Used)
+    
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task ClientCredentials_WithoutDPoPProof_AndExistingConfirmationValue_ShouldPassValidationPreservingConfirmation()
+    {
+        const string existingCnf = "{\"x5t#S256\": \"bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2\"}";
+        Client client = await _clients.FindEnabledClientByIdAsync("client");
+
+        TokenRequestValidator sut = CreateSut();
+        
+        Mock.Get(dPoPProofValidator)
+            .Setup(x => x.ValidateProof(client))
+            .ReturnsAsync(DPoPProofValidationResult.NotPresent);
+
+        NameValueCollection parameters = new NameValueCollection
+        {
+            { OidcConstants.TokenRequest.GrantType, OidcConstants.GrantTypes.ClientCredentials },
+            { OidcConstants.TokenRequest.Scope, "urn:valid.resource:All" },
+        };
+
+        TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult(confirmation: existingCnf));
+
+        result.IsError.Should().BeFalse();
+        result.ValidatedRequest.Confirmation.Should().Be(existingCnf);
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task ClientCredentials_WithDPoPProof_AndExistingConfirmationValue_ShouldPassValidationWithDPoPConfirmationReplacingExisting()
+    {
+        const string existingCnf = "{\"x5t#S256\": \"bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2\"}";
+        const string fakeThumbprint = "fake-dpop-key-thumbprint";
+        Client client = await _clients.FindEnabledClientByIdAsync("client");
+
+        TokenRequestValidator sut = CreateSut();
+        
+        Mock.Get(dPoPProofValidator)
+            .Setup(x => x.ValidateProof(client))
+            .ReturnsAsync(DPoPProofValidationResult.Valid(fakeThumbprint));
+
+        NameValueCollection parameters = new NameValueCollection
+        {
+            { OidcConstants.TokenRequest.GrantType, OidcConstants.GrantTypes.ClientCredentials },
+            { OidcConstants.TokenRequest.Scope, "urn:valid.resource:All" },
+        };
+
+        TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult(confirmation: existingCnf));
+
+        result.IsError.Should().BeFalse();
+        result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().Be(fakeThumbprint);
+        
+        result.ValidatedRequest.Confirmation.Should().NotBeNullOrEmpty();
+        var cnfClaim = JsonSerializer.Deserialize<Dictionary<string, string>>(result.ValidatedRequest.Confirmation);
+        cnfClaim.Should().ContainKey("jkt").WhoseValue.Should().Be(fakeThumbprint);
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task ClientCredentials_WithInvalidDPoPProof_AndExistingConfirmationValue_ShouldFailValidation()
+    {
+        const string existingCnf = "{\"x5t#S256\": \"bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2\"}";
+        Client client = await _clients.FindEnabledClientByIdAsync("client");
+
+        TokenRequestValidator sut = CreateSut();
+        
+        Mock.Get(dPoPProofValidator)
+            .Setup(x => x.ValidateProof(client))
+            .ReturnsAsync(DPoPProofValidationResult.Invalid());
+
+        NameValueCollection parameters = new NameValueCollection
+        {
+            { OidcConstants.TokenRequest.GrantType, OidcConstants.GrantTypes.ClientCredentials },
+            { OidcConstants.TokenRequest.Scope, "urn:valid.resource:All" },
+        };
+
+        TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult(confirmation: existingCnf));
+
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.DefaultErrorMessage);
     }
 }

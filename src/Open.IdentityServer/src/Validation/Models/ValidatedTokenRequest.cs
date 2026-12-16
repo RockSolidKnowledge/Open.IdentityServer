@@ -95,10 +95,13 @@ public class ValidatedTokenRequest : ValidatedRequest
     public string RequestedResourceIndicator { get; set; }
 
     /// <summary>
-    /// Gets or sets the validated DPoP proof thumbprint; setter also updates the value of Confirmation
+    /// Gets or sets the validated DPoP proof thumbprint. Setting a non-blank
+    /// value replaces any existing Confirmation value with a DPoP confirmation.
+    /// Setting null, empty, or whitespace preserves the existing Confirmation.
     /// </summary>
     /// <value>
-    /// If a DPoP proof is in the request and is valid, this is the public key thumbprint; if null, no proof is provided
+    /// If a DPoP proof is in the request and is valid, this is the public key 
+    /// thumbprint; if null, no proof is provided
     /// </value>
     public string ValidatedDPoPProofThumbprint
     {

@@ -8,12 +8,13 @@ namespace Open.IdentityServer.UnitTests.Validation.Setup;
 
 public static class ValidationExtensions
 {
-    public static ClientSecretValidationResult ToValidationResult(this Client client, ParsedSecret secret = null)
+    public static ClientSecretValidationResult ToValidationResult(this Client client, ParsedSecret secret = null, string confirmation = null)
     {
         return new ClientSecretValidationResult
         {
             Client = client,
-            Secret = secret
+            Secret = secret,
+            Confirmation = confirmation,
         };
     }
 }
