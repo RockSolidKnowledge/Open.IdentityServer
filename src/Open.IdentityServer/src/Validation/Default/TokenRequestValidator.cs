@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
-using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -145,10 +144,10 @@ internal class TokenRequestValidator : ITokenRequestValidator
         // check DPoP proof
         /////////////////////////////////////////////
         DPoPProofValidationResult result = await _dPoPProofValidator.ValidateProof(_validatedRequest.Client);
-        if (!result.IsValid())
+        if (result.IsError)
         {
             LogError("DPoP proof is invalid");
-            return Invalid(result.ValidationError, result.ValidationErrorDescription);
+            return Invalid(result.Error, result.ErrorDescription);
         }
         _validatedRequest.ValidatedDPoPProofThumbprint = result.Thumbprint;
 

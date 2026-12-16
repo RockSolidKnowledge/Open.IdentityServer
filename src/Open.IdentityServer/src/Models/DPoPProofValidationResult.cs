@@ -10,29 +10,18 @@ namespace Open.IdentityServer.Models;
 /// <summary>
 /// Represents proof validation result
 /// </summary>
-//TODO extend ValidationResult like other similar result classes and make use of its isError, error, and error description properties
-public class DPoPProofValidationResult
+public class DPoPProofValidationResult: ValidationResult
 {
-    /// <summary>
-    /// If contains error string validation has failed and content should be used as token request error
-    /// </summary>
-    public string? ValidationError { get; set; }
-    
-    /// <summary>
-    /// Optional extra detail about validation failure to be used in response
-    /// </summary>
-    public string? ValidationErrorDescription { get; set; }
-
     /// <summary>
     /// Thumbprint if present and validated, if null and valid proof not provided
     /// </summary>
     public string? Thumbprint { get; set; }
 
-    /// <summary>
-    /// Checks if result is valid
-    /// </summary>
-    /// <returns><see langword="true"/> if validation error is null or empty, <see langword="false"/> if validation error present</returns>
-    public bool IsValid() => string.IsNullOrWhiteSpace(ValidationError);
+    // /// <summary>
+    // /// Checks if result is valid
+    // /// </summary>
+    // /// <returns><see langword="true"/> if validation error is null or empty, <see langword="false"/> if validation error present</returns>
+    // public bool IsValid() => string.IsNullOrWhiteSpace(ValidationError);
 
     /// <summary>
     /// Initialises an invalid DPoP validation result
@@ -42,9 +31,10 @@ public class DPoPProofValidationResult
     /// <returns>instance of <see cref="DPoPProofValidationResult"/> representing invalid result</returns>
     public static DPoPProofValidationResult Invalid(string error = OidcConstants.TokenErrors.InvalidDPoPProof, string description = ValidationConstants.DPoPErrorDescriptions.DefaultErrorMessage) => new()
     {
+        IsError = true,
         Thumbprint = null,
-        ValidationError = error,
-        ValidationErrorDescription = description,
+        Error = error,
+        ErrorDescription = description,
     };
 
     /// <summary>
@@ -54,8 +44,9 @@ public class DPoPProofValidationResult
     /// <returns>instance of <see cref="DPoPProofValidationResult"/> representing valid result</returns>
     public static DPoPProofValidationResult Valid(string thumbprint) => new DPoPProofValidationResult
     {
+        IsError = false,
         Thumbprint = thumbprint,
-        ValidationError = null,
+        Error = null,
     };
 
     /// <summary>
@@ -64,7 +55,8 @@ public class DPoPProofValidationResult
     /// <returns>instance of <see cref="DPoPProofValidationResult"/> representing not present result</returns>
     public static DPoPProofValidationResult NotPresent() => new DPoPProofValidationResult
     {
+        IsError = false,
         Thumbprint = null,
-        ValidationError = null,
+        Error = null,
     };
 }

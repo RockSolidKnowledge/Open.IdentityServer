@@ -7,11 +7,11 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Open.IdentityServer;
 using Open.IdentityServer.Models;
-using Open.IdentityServer.Services;
 using Open.IdentityServer.Validation;
 using Xunit;
 
 #nullable enable
+
 namespace IdentityServer.UnitTests.Validation;
 
 public class PushedAuthorizationRequestValidatorTests
@@ -191,7 +191,7 @@ public class PushedAuthorizationRequestValidatorTests
             .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
 
         result.IsError.Should().BeTrue();
-        result.Error.Should().Be(dpopValidationResult.ValidationError);
+        result.Error.Should().Be(dpopValidationResult.Error);
     }
 
     [Fact]

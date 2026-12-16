@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Open.IdentityServer.Models;
-using Open.IdentityServer.Services;
 
 namespace Open.IdentityServer.Validation;
 
@@ -47,7 +46,7 @@ internal class PushedAuthorizationRequestValidator(
         
         DPoPProofValidationResult dPoPProofValidationResult = await dPoPProofValidator.ValidateProof(authorizeRequestValidationResult.ValidatedRequest.Client);
 
-        if (dPoPProofValidationResult.IsValid())
+        if (!dPoPProofValidationResult.IsError)
         {
             if (!string.IsNullOrWhiteSpace(dPoPProofValidationResult.Thumbprint))
             {
@@ -64,8 +63,8 @@ internal class PushedAuthorizationRequestValidator(
         }
         else
         {
-            return new PushAuthorizationRequestValidationResult(dPoPProofValidationResult.ValidationError!, 
-                dPoPProofValidationResult.ValidationErrorDescription ?? string.Empty);
+            return new PushAuthorizationRequestValidationResult(dPoPProofValidationResult.Error!, 
+                dPoPProofValidationResult.ErrorDescription ?? string.Empty);
         }
         
         logger.LogTrace("Pushed authorization request validation completed. Success.");
