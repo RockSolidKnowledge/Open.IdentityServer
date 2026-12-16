@@ -222,6 +222,15 @@ public class DefaultClientConfigurationValidator : IClientConfigurationValidator
         {
             foreach (var grantType in context.Client.AllowedGrantTypes)
             {
+                if (string.Equals(grantType, GrantType.ClientCredentials))
+                {
+                    if (!context.Client.RequireClientSecret)
+                    {
+                        context.SetError($"Client credentials grant type should require a client secret, but RequireClientSecret is false");
+                        return Task.CompletedTask;
+                    }
+                }
+                
                 if (!string.Equals(grantType, GrantType.Implicit))
                 {
                     if (context.Client.RequireClientSecret && context.Client.ClientSecrets.Count == 0)
