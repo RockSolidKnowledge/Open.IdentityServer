@@ -90,11 +90,6 @@ public class DefaultDPoPProofValidator(
         
         if (dpopProof.IsNullOrEmpty())
         {
-            if (client.RequireDPoP && httpContext.GetOriginalRequestPath().EndsWith(Constants.ProtocolRoutePaths.Token))
-            {
-                logger.LogDebug("client requires DPoP proof header to be present on token endpoint");
-                return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
-            }
             return DPoPProofValidationResult.NotPresent();
         }
 

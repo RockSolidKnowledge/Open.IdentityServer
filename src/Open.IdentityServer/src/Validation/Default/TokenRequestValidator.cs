@@ -149,7 +149,13 @@ internal class TokenRequestValidator : ITokenRequestValidator
             LogError("DPoP proof is invalid");
             return Invalid(result.Error, result.ErrorDescription);
         }
+        if (_validatedRequest.Client.RequireDPoP && string.IsNullOrWhiteSpace(result.Thumbprint))
+        {
+            LogError("client requires DPoP proof header to be present on token endpoint");
+            return Invalid(OidcConstants.TokenErrors.InvalidDPoPProof, ValidationConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
+        }
         _validatedRequest.ValidatedDPoPProofThumbprint = result.Thumbprint;
+        
 
         /////////////////////////////////////////////
         // check grant type

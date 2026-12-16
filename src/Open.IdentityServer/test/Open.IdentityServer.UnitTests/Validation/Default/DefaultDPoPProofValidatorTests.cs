@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
@@ -106,22 +105,6 @@ public class DefaultDPoPProofValidatorTests
         actual.IsError.Should().BeTrue();
         actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         actual.ErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenMalformed);
-    }
-
-    [Fact]
-    public async Task ValidateProof_WhenHttpHeaderMissing_AndRequired_ShouldReturnFalse_WithInvalidDPoPProofError()
-    {
-        SetupClient(requireDpop: true);
-        SetupHttpRequest();
-        
-        var sut = CreateSut();
-
-        var actual = await sut.ValidateProof(fakeClient);
-        
-        actual.Should().NotBeNull();
-        actual.IsError.Should().BeTrue();
-        actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
-        actual.ErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
     }
 
     [Fact]

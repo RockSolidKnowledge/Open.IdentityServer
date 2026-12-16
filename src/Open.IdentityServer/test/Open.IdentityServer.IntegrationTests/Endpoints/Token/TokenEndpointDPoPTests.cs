@@ -668,8 +668,10 @@ public class TokenEndpointDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
 
         var response = await PerformTokenRequest(data, proof);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        
         var result = JsonElement.Parse(json);
 
         result.TryGetProperty("error", out _).Should().BeFalse();

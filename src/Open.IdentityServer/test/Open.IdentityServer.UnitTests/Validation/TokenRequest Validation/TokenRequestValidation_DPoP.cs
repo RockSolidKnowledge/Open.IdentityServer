@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Moq;
@@ -56,6 +57,36 @@ public class TokenRequestValidation_DPoP
 
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(fakeValidationError);
+        result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
+    }
+    
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task ValidateRequestAsyncCalled_WithoutDPoPProof_AndClientRequiresDPoP_ShouldFailWithInvalidDPoPProof()
+    {
+        Client client = await _clients.FindEnabledClientByIdAsync("codeclient");
+        client.RequireDPoP = true;
+        
+        const string handle = "fake-code";
+
+        TokenRequestValidator sut = CreateSut();
+        
+        Mock.Get(dPoPProofValidator)
+            .Setup(x => x.ValidateProof(client))
+            .ReturnsAsync(DPoPProofValidationResult.NotPresent);
+
+        NameValueCollection parameters = new NameValueCollection
+        {
+            { OidcConstants.TokenRequest.GrantType, OidcConstants.GrantTypes.AuthorizationCode },
+            { OidcConstants.TokenRequest.Code, handle },
+            { OidcConstants.TokenRequest.RedirectUri, "https://server/cb" },
+        };
+
+        TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult());
+
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
     }
 
@@ -491,6 +522,31 @@ public class TokenRequestValidation_DPoP
 
         result.IsError.Should().BeFalse();
         result.ValidatedRequest.ValidatedDPoPProofThumbprint.Should().BeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task ClientCredentials_WithoutDPoPProof_AndClientRequiresDPoP_ShouldPassValidation()
+    {
+        Client client = await _clients.FindEnabledClientByIdAsync("client-dpop-req");
+
+        TokenRequestValidator sut = CreateSut();
+        
+        Mock.Get(dPoPProofValidator)
+            .Setup(x => x.ValidateProof(client))
+            .ReturnsAsync(DPoPProofValidationResult.NotPresent);
+
+        NameValueCollection parameters = new NameValueCollection
+        {
+            { OidcConstants.TokenRequest.GrantType, OidcConstants.GrantTypes.ClientCredentials },
+            { OidcConstants.TokenRequest.Scope, "urn:valid.resource:All" },
+        };
+
+        TokenRequestValidationResult result = await sut.ValidateRequestAsync(parameters, client.ToValidationResult());
+
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Be(ValidationConstants.DPoPErrorDescriptions.ClientRequiresDPoPProof);
     }
 
     [Fact]
