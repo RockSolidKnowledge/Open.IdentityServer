@@ -242,7 +242,7 @@ public class DefaultDPoPProofValidator(
         if (!Uri.TryCreate(htu, UriKind.Absolute, out var htuUri) ||
             !htuUri.Scheme.Equals(httpContext.Request.Scheme, StringComparison.OrdinalIgnoreCase) ||
             !htuUri.Authority.Equals(httpContext.Request.Host.ToString(), StringComparison.OrdinalIgnoreCase) ||
-            !htuUri.AbsolutePath.Equals(httpContext.Request.Path, StringComparison.Ordinal))
+            !htuUri.AbsolutePath.Equals(httpContext.Request.PathBase + httpContext.GetOriginalRequestPath(), StringComparison.Ordinal))
         {
             logger.LogDebug("DPoP '{Key}' claim must match request URL", JwtClaimTypes.DPoPHttpUrl);
             return DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid);

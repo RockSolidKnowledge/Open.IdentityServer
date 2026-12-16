@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
@@ -63,7 +64,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderMissing_AndClientRequiresProof_RequestHttpRequestParEndpoint_ShouldReturnTrue_WithNullThumbprint()
     {
         SetupClient(requireDpop: true);
-        SetupHttpRequest(url: new Uri("https://open.identityserver.com/connect/" + Constants.ProtocolRoutePaths.PushedAuthorizationRequest));
+        SetupHttpRequest(path: Constants.ProtocolRoutePaths.PushedAuthorizationRequest);
         
         var sut = CreateSut();
 
@@ -147,13 +148,13 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndNonceMissingWhenRequired_ShouldFail_WithUseNonce_AndSetDPoPNonceHeader()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         
         var key = DPoPProofGenerator.CreateDPoPKey();
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: key, iat: timeProvider.GetUtcNow());
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Nonce);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -175,7 +176,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndInvalidNoncePresent_ShouldFail_WithInvalidDPoPProof(int nonceSkew, int iatSkew, int timeToLive, int nonceDiff)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         fakeOptions.DPoP.ProofTokenValidityDuration = TimeSpan.FromSeconds(timeToLive);
         fakeOptions.DPoP.ServerClockSkew = TimeSpan.FromSeconds(nonceSkew);
@@ -187,7 +188,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: key, iat: iat, nonce: testNonce);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Nonce, iatClockSkew: iatSkew);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -205,7 +206,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndNonceUnprotectFails_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         DateTimeOffset iat = fakeNow.AddSeconds(10);
         string testNonce = "invalid_nonce";
@@ -214,7 +215,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: key, iat: iat, nonce: testNonce);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Nonce);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -232,7 +233,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndNonceUnprotectThrows_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         DateTimeOffset iat = fakeNow.AddSeconds(10);
         string testNonce = "invalid_nonce";
@@ -245,7 +246,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: key, iat: iat, nonce: testNonce);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Nonce);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -267,7 +268,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidationModeIat_WhenIatTooOld_ShouldFail_WithInvalidDPoPProof(int iatSkew, int nonceSkew, int timeToLive, int iatDiff)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         fakeOptions.DPoP.ProofTokenValidityDuration = TimeSpan.FromSeconds(timeToLive);
         fakeOptions.DPoP.ServerClockSkew = TimeSpan.FromSeconds(nonceSkew);
@@ -278,7 +279,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: key, iat: iat);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat, iatClockSkew: iatSkew);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -298,13 +299,13 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_WhenIatMissing_ShouldFail_WithInvalidDPoPProof(DPoPTokenExpirationValidationMode validationMode)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         
         var key = DPoPProofGenerator.CreateDPoPKey();
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: key, iat: null);
         
         SetupClient(requireDpop: true, validationMode: validationMode);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -320,7 +321,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndJtiReplayDetected_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-10);
@@ -334,7 +335,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -350,7 +351,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndSignatureInvalid_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(10);
@@ -360,7 +361,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, headerKey: otherTestKey, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -384,7 +385,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndHtmInvalid_ShouldFail_WithInvalidDPoPProof(string htm, string expectedError)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-1);
@@ -393,7 +394,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, htm, signingKey: testKey, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -417,7 +418,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndHtuInvalid_ShouldFail_WithInvalidDPoPProof(string htu, string expectedError)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-1);
@@ -426,7 +427,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -442,7 +443,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndKeyInHeaderContainsPrivateKey_ShouldFail()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(10);
@@ -451,7 +452,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, includeWholeKey: true);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -474,7 +475,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndKeyInHeaderContainsPartialRsaPrivateKey_ShouldFail(bool d, bool dp, bool dq, bool p, bool q, bool qi)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-1);
@@ -494,7 +495,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, signingAlg: SecurityAlgorithms.RsaSha256, partialPrivate: privateMembers);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -510,7 +511,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndJwkTypeIsUnsupported_ShouldFail()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-1);
@@ -522,7 +523,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, signingAlg: SecurityAlgorithms.RsaSha256, partialPrivate: privateMembers);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -538,7 +539,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithMissingAth_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         const string fakeAccessTokenJwt = "hjfahfdalkhfkfjhskldjfsdf.fsksjdfhjksdhfhdsfkhsdfkjhsjkfhsdkjf.sdfghksdjfhjsdhkfjhdsfkjhsd";
 
         string testJti = Guid.NewGuid().ToString();
@@ -548,7 +549,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
 
         TokenValidationResult tokenValidationResult = new TokenValidationResult
         {
@@ -570,7 +571,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithAthMistmatch_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         const string fakeAccessTokenJwt = "hjfahfdalkhfkfjhskldjfsdf.fsksjdfhjksdhfhdsfkhsdfkjhsjkfhsdkjf.sdfghksdjfhjsdhkfjhdsfkjhsd";
 
         string testJti = Guid.NewGuid().ToString();
@@ -580,7 +581,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, accessToken: "incorrect.access.token");
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
 
         TokenValidationResult tokenValidationResult = new TokenValidationResult
         {
@@ -604,7 +605,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithConfirmationClaimMalformed_ShouldFail_WithInvalidDPoPProof(string confirmationClaimValue, string expectedError)
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         const string fakeAccessTokenJwt = "hjfahfdalkhfkfjhskldjfsdf.fsksjdfhjksdhfhdsfkhsdfkjhsjkfhsdkjf.sdfghksdjfhjsdhkfjhdsfkjhsd";
 
         string testJti = Guid.NewGuid().ToString();
@@ -614,7 +615,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, accessToken: fakeAccessTokenJwt);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
 
         TokenValidationResult tokenValidationResult = new TokenValidationResult
         {
@@ -636,7 +637,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WithThumbprintMismatch_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         const string fakeAccessTokenJwt = "hjfahfdalkhfkfjhskldjfsdf.fsksjdfhjksdhfhdsfkhsdfkjhsjkfhsdkjf.sdfghksdjfhjsdhkfjhdsfkjhsd";
 
         string testJti = Guid.NewGuid().ToString();
@@ -646,7 +647,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, accessToken: fakeAccessTokenJwt);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
 
         TokenValidationResult tokenValidationResult = new TokenValidationResult
         {
@@ -668,7 +669,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WhenDPoPCnfClaimDuplicated_ShouldFail_WithInvalidDPoPProof()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         const string fakeAccessTokenJwt = "hjfahfdalkhfkfjhskldjfsdf.fsksjdfhjksdhfhdsfkhsdfkjhsjkfhsdkjf.sdfghksdjfhjsdhkfjhdsfkjhsd";
 
         string testJti = Guid.NewGuid().ToString();
@@ -678,7 +679,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, accessToken: fakeAccessTokenJwt);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
 
         TokenValidationResult tokenValidationResult = new TokenValidationResult
         {
@@ -703,7 +704,7 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenHttpHeaderPresent_AndValidatedAccessTokenPresent_WhenAthValidAndThumbprintsMatch_ShouldPass_ReturningKeyThumbprint()
     {
         const string method = "POST";
-        const string requestUrl = "https://open.identityserver.com/token";
+        const string requestUrl = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
         const string fakeAccessTokenJwt = "hjfahfdalkhfkfjhskldjfsdf.fsksjdfhjksdhfhdsfkhsdfkjhsjkfhsdkjf.sdfghksdjfhjsdhkfjhdsfkjhsd";
 
         string testJti = Guid.NewGuid().ToString();
@@ -713,7 +714,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(requestUrl, method, signingKey: testKey, iat: testIat, jti: testJti, accessToken: fakeAccessTokenJwt);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
 
         TokenValidationResult tokenValidationResult = new TokenValidationResult
         {
@@ -731,15 +732,13 @@ public class DefaultDPoPProofValidatorTests
     }
     
     [Theory]
-    [InlineData("https://open.identityserver.com/connect/token", "POST", "https://open.identityserver.com/connect/token")]
-    [InlineData("https://open.identityserver.com/connect/token", "POST", "https://open.identityserver.com/connect/token?param=val")]
-    [InlineData("https://open.identityserver.com/connect/token", "POST", "https://open.identityserver.com/connect/token#frag")]
-    [InlineData("https://open.identityserver.com:4001/connect/token", "POST", "https://open.identityserver.com:4001/connect/token")]
-    [InlineData("https://open.identityserver.com/connect/token", "POST", "https://open.identityserver.com/./connect/../connect/token")]
-    [InlineData("https://open.identityserver.com/connect/token", "POST", "https://open.identityserver.com/%63onne%63t/./token")]
-    [InlineData("https://open.identityserver.com/./connect/../connect/token", "POST", "https://open.identityserver.com/connect/token")]
-    [InlineData("https://open.identityserver.com/%63onne%63t/./token", "POST", "https://open.identityserver.com/connect/token")]
-    public async Task ValidateProof_WhenHttpHeaderPresent_AndIsValid_ShouldPass_WithThumbprintReturned(string requestUrl, string htm, string htu)
+    [InlineData("open.identityserver.com",Constants.ProtocolRoutePaths.Token, "POST", "https://open.identityserver.com/connect/token")]
+    [InlineData("open.identityserver.com", Constants.ProtocolRoutePaths.Token, "POST", "https://open.identityserver.com/connect/token?param=val")]
+    [InlineData("open.identityserver.com",Constants.ProtocolRoutePaths.Token, "POST", "https://open.identityserver.com/connect/token#frag")]
+    [InlineData("open.identityserver.com:4001",Constants.ProtocolRoutePaths.Token, "POST", "https://open.identityserver.com:4001/connect/token")]
+    [InlineData("open.identityserver.com",Constants.ProtocolRoutePaths.Token, "POST", "https://open.identityserver.com/./connect/../connect/token")]
+    [InlineData("open.identityserver.com", Constants.ProtocolRoutePaths.Token, "POST", "https://open.identityserver.com/%63onne%63t/./token")]
+    public async Task ValidateProof_WhenHttpHeaderPresent_AndIsValid_ShouldPass_WithThumbprintReturned(string host, string path, string htm, string htu)
     {
         const string method = "POST";
 
@@ -750,7 +749,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(htu, htm, signingKey: testKey, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(requestUrl), dpopProof);
+        SetupHttpRequest(host: host, path: path, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -780,16 +779,16 @@ public class DefaultDPoPProofValidatorTests
     public async Task ValidateProof_WhenEachSupportedAlgorithmUsed_AndIsValid_ShouldPass_WithThumbprintReturned(string securityAlg)
     {
         const string method = "POST";
-        const string url = "https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token;
+        const string htu = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-10);
         
         var testKey = DPoPProofGenerator.CreateDPoPKey(securityAlg);
-        var dpopProof = proofGenerator.CreateDPoPProof(url, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
+        var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(url), dpopProof);
+        SetupHttpRequest(method: method, host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -821,7 +820,7 @@ public class DefaultDPoPProofValidatorTests
         var dpopProof = proofGenerator.CreateDPoPProof(url, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(url), dpopProof);
+        SetupHttpRequest(method: method, host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -842,16 +841,16 @@ public class DefaultDPoPProofValidatorTests
         fakeOptions.DPoP.SupportedDPoPSigningAlgorithms = [SecurityAlgorithms.HmacSha256, SecurityAlgorithms.HmacSha384, SecurityAlgorithms.HmacSha512];
         
         const string method = "POST";
-        const string url = "https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token;
+        const string htu = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
 
         string testJti = Guid.NewGuid().ToString();
         DateTimeOffset testIat = fakeNow.AddSeconds(-10);
         
         var testKey = DPoPProofGenerator.CreateDPoPKey(securityAlg);
-        var dpopProof = proofGenerator.CreateDPoPProof(url, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
+        var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, signingAlg: securityAlg, iat: testIat, jti: testJti);
         
         SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
-        SetupHttpRequest(method, new Uri(url), dpopProof);
+        SetupHttpRequest(method: method, host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, dpopProof: dpopProof);
         
         var sut = CreateSut();
 
@@ -862,6 +861,104 @@ public class DefaultDPoPProofValidatorTests
         actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
         actual.ErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm);
     }
+    
+    [Fact]
+    public async Task ValidateProof_WhenBasePathSet_WithHtuExcludesBase_ShouldFail_WithInvalidDPoPProof()
+    {
+        const string method = "POST";
+        const string htu = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey();
+        var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method: method, scheme: "https", host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, pathBase: "identity", dpopProof: dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsError.Should().BeTrue();
+        actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid);
+    }
+    
+    [Fact]
+    public async Task ValidateProof_WhenBasePathSet_WithHtuExcludesBase_ShouldPass_WithThumbprintReturned()
+    {
+        const string method = "POST";
+        const string htu = $"https://open.identityserver.com/identity/{Constants.ProtocolRoutePaths.Token}";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey();
+        var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method: method, scheme: "https", host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, pathBase: "identity", dpopProof: dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsError.Should().BeFalse();
+        actual.Thumbprint.Should().Be(DPoPProofGenerator.Thumprint(testKey));
+    }
+    
+    [Fact]
+    public async Task ValidateProof_WhenOriginalPathRewritten_WithHtuRewrittenPath_ShouldFail_WithInvalidDPoPProof()
+    {
+        const string method = "POST";
+        const string htu = $"https://open.identityserver.com/{Constants.ProtocolRoutePaths.Token}";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey();
+        var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method: method, scheme: "https", host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, externalPath: "externpath", dpopProof: dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsError.Should().BeTrue();
+        actual.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        actual.ErrorDescription.Should().Contain(ValidationConstants.DPoPErrorDescriptions.DPoPProofTokenHtuClaimInvalid);
+    }
+    
+    [Fact]
+    public async Task ValidateProof_WhenOriginalPathRewritten_WithHtuUsingOriginalPath_ShouldPass_WithThumbprintReturned()
+    {
+        const string method = "POST";
+        const string htu = $"https://open.identityserver.com/externpath/{Constants.ProtocolRoutePaths.Token}";
+
+        string testJti = Guid.NewGuid().ToString();
+        DateTimeOffset testIat = fakeNow.AddSeconds(-1);
+        
+        var testKey = DPoPProofGenerator.CreateDPoPKey();
+        var dpopProof = proofGenerator.CreateDPoPProof(htu, method, signingKey: testKey, iat: testIat, jti: testJti);
+        
+        SetupClient(requireDpop: true, validationMode: DPoPTokenExpirationValidationMode.Iat);
+        SetupHttpRequest(method: method, scheme: "https", host: "open.identityserver.com", path: Constants.ProtocolRoutePaths.Token, externalPath: $"externpath/{Constants.ProtocolRoutePaths.Token}", dpopProof: dpopProof);
+        
+        var sut = CreateSut();
+
+        var actual = await sut.ValidateProof(fakeClient);
+        
+        actual.Should().NotBeNull();
+        actual.IsError.Should().BeFalse();
+        actual.Thumbprint.Should().Be(DPoPProofGenerator.Thumprint(testKey));
+    }
 
     private void SetupClient(bool requireDpop = false, DPoPTokenExpirationValidationMode validationMode = DPoPTokenExpirationValidationMode.Iat, int iatClockSkew = 5)
     {
@@ -870,17 +967,21 @@ public class DefaultDPoPProofValidatorTests
         fakeClient.DPoPClockSkew = TimeSpan.FromSeconds(iatClockSkew);
     }
 
-    private void SetupHttpRequest(string method = "POST", Uri url = null, string dpopProof = null)
+    private void SetupHttpRequest(string method = "POST", string scheme = null, string host = null, string pathBase = null, string path = null, string externalPath = null, string query = null, string dpopProof = null)
     {
-        var uri = url ?? new Uri("https://open.identityserver.com/" + Constants.ProtocolRoutePaths.Token);
-
         fakeContext.Request.Method = method;
-        fakeContext.Request.Scheme = uri.Scheme;
-        fakeContext.Request.Host = new HostString(uri.Authority);
-        fakeContext.Request.Path = new PathString(uri.AbsolutePath);
-        fakeContext.Request.QueryString = new QueryString(uri.Query);
-
+        fakeContext.Request.Scheme = scheme ?? "https";
+        fakeContext.Request.Host = new HostString(host ?? "https://open.identityserver.com");
+        fakeContext.Request.PathBase = new PathString(string.IsNullOrWhiteSpace(pathBase) ? string.Empty : $"/{pathBase}");
+        fakeContext.Request.Path = new PathString(string.IsNullOrWhiteSpace(path) ? $"/{Constants.ProtocolRoutePaths.Token}" : $"/{path}");
+        fakeContext.Request.QueryString = new QueryString(query ?? string.Empty);
+    
         fakeContext.Request.Headers[OidcConstants.HttpHeaders.DPoP] = dpopProof;
+        
+        if (!string.IsNullOrWhiteSpace(externalPath))
+        {
+            fakeContext.Items[Constants.EnvironmentKeys.OriginalRequestPath] = new PathString($"/{externalPath}");
+        }
     }
 
     private void ValidateNonceHeaderAdded()
