@@ -1,6 +1,10 @@
 Supported Specifications
 ========================
 
+.. image:: ../images/oid-l-certification-mark-l-cmyk-150dpi-90mm.jpg
+   :alt: OpenID Foundation certification mark
+   :align: center
+
 Open.IdentityServer implements the following specifications:
 
 OpenID Connect
