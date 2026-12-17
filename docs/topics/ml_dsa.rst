@@ -157,7 +157,8 @@ and set it in ``AddOpenIdConnect``, keeping the two settings ASP.NET Core gives 
         NonceLifetime = TimeSpan.FromMinutes(15)
     };
 
-Without ``RequireStateValidation = false`` every implicit and hybrid sign-in fails, because the handler validates the state itself.
+Without ``RequireStateValidation = false`` every sign-in fails with ``IDX21329``, in the authorization code flow too: the handler validates the state itself and does not pass it to the validator.
+``NonceLifetime`` keeps the nonce valid for the same 15 minutes as the handler's nonce cookie.
 Remove the override once Microsoft.IdentityModel supports the hash.
 
 Client compatibility
