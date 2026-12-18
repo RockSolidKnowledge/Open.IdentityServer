@@ -316,4 +316,66 @@ public class DefaultTokenServiceTests
             "CreateSecurityTokenAsync"));
         _trace.Verify(t => t.Dispose(), Times.Once);
     }
+
+    [Fact]
+    public async Task CreateIdentityTokenAsync_WithMlDsa_ForAuthorizeRequest_ShouldIncludeDraftHashClaims()
+    {
+        // OpenID Connect Token Hash Algorithm Implementer's Guide (draft 00): ML-DSA uses SHAKE256 with 64 bytes of output.
+        // The signing key only needs to carry the algorithm name: the mocked token creation service does not sign.
+        Assert.SkipUnless(System.Security.Cryptography.Shake256.IsSupported, "SHAKE256 is not supported on this platform");
+        _mockKeyMaterialService.SigningCredentials.Add(new SigningCredentials(CryptoHelper.CreateRsaSecurityKey(), SecurityAlgorithms.MlDsa65));
+        var request = new TokenCreationRequest
+        {
+            ValidatedResources = new ResourceValidationResult(),
+            ValidatedRequest = new ValidatedAuthorizeRequest { Client = new Client() },
+            AccessTokenToHash = "YmJiZTAwYmYtMzgyOC00NzhkLTkyOTItNjJjNDM3MGYzOWIy9sFhvH8K_x8UIHj1osisS57f5DduL",
+            AuthorizationCodeToHash = "code",
+            StateHash = "state-hash"
+        };
+
+        var token = await _subject.CreateIdentityTokenAsync(request);
+
+        // The at_hash value is the draft's own example for ML-DSA.
+        token.Claims.Should().Contain(c => c.Type == JwtClaimTypes.AccessTokenHash && c.Value == "sB_U72jyb0WgtX8TsVoqJnm6CD295W9gfSDRxkilB3I");
+        token.Claims.Should().Contain(c => c.Type == JwtClaimTypes.AuthorizationCodeHash);
+        token.Claims.Should().Contain(c => c.Type == JwtClaimTypes.StateHash && c.Value == "state-hash");
+    }
+
+    [Fact]
+    public async Task CreateIdentityTokenAsync_WithRs256_ForTokenRequest_ShouldKeepHashClaims()
+    {
+        _mockKeyMaterialService.SigningCredentials.Add(new SigningCredentials(CryptoHelper.CreateRsaSecurityKey(), SecurityAlgorithms.RsaSha256));
+        var request = new TokenCreationRequest
+        {
+            ValidatedResources = new ResourceValidationResult(),
+            ValidatedRequest = new ValidatedTokenRequest { Client = new Client() },
+            AccessTokenToHash = "access-token",
+            StateHash = "state-hash"
+        };
+
+        var token = await _subject.CreateIdentityTokenAsync(request);
+
+        token.Claims.Should().Contain(c => c.Type == JwtClaimTypes.AccessTokenHash
+            && c.Value == CryptoHelper.CreateHashClaimValue("access-token", SecurityAlgorithms.RsaSha256));
+        token.Claims.Should().Contain(c => c.Type == JwtClaimTypes.StateHash && c.Value == "state-hash");
+    }
+
+    [Fact]
+    public async Task CreateIdentityTokenAsync_WithMlDsa_ForTokenRequest_ShouldOmitHashClaims()
+    {
+        _mockKeyMaterialService.SigningCredentials.Add(new SigningCredentials(CryptoHelper.CreateRsaSecurityKey(), SecurityAlgorithms.MlDsa65));
+        var request = new TokenCreationRequest
+        {
+            ValidatedResources = new ResourceValidationResult(),
+            ValidatedRequest = new ValidatedTokenRequest { Client = new Client() },
+            AccessTokenToHash = "access-token",
+            AuthorizationCodeToHash = "code",
+            StateHash = "state-hash"
+        };
+
+        var token = await _subject.CreateIdentityTokenAsync(request);
+
+        token.Claims.Select(c => c.Type).Should().NotContain(
+            [JwtClaimTypes.AccessTokenHash, JwtClaimTypes.AuthorizationCodeHash, JwtClaimTypes.StateHash]);
+    }
 }

@@ -14,6 +14,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Open.IdentityServer.Utility;
+using Open.IdentityServer.Validation;
 
 namespace Open.IdentityServer.Services;
 
@@ -139,20 +140,24 @@ public class DefaultTokenService : ITokenService
         // add iat claim
         claims.Add(new Claim(JwtClaimTypes.IssuedAt, now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
 
+        // At the token endpoint the hash claims may be left out (OpenID Connect Core 3.1.3.6 and 3.3.3.6). For ML-DSA they are,
+        // because widely used clients cannot compute the draft SHAKE256 hash yet and reject a token that carries one.
+        var includeHashClaims = !signingAlgorithm.IsMlDsaAlgorithm() || request.ValidatedRequest is ValidatedAuthorizeRequest;
+
         // add at_hash claim
-        if (request.AccessTokenToHash.IsPresent())
+        if (includeHashClaims && request.AccessTokenToHash.IsPresent())
         {
             claims.Add(new Claim(JwtClaimTypes.AccessTokenHash, CryptoHelper.CreateHashClaimValue(request.AccessTokenToHash, signingAlgorithm)));
         }
 
         // add c_hash claim
-        if (request.AuthorizationCodeToHash.IsPresent())
+        if (includeHashClaims && request.AuthorizationCodeToHash.IsPresent())
         {
             claims.Add(new Claim(JwtClaimTypes.AuthorizationCodeHash, CryptoHelper.CreateHashClaimValue(request.AuthorizationCodeToHash, signingAlgorithm)));
         }
 
         // add s_hash claim
-        if (request.StateHash.IsPresent())
+        if (includeHashClaims && request.StateHash.IsPresent())
         {
             claims.Add(new Claim(JwtClaimTypes.StateHash, request.StateHash));
         }

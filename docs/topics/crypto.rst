@@ -8,7 +8,8 @@ Token signing and validation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Open.IdentityServer needs an asymmetric key pair to sign and validate JWTs. 
 This keymaterial can be either packaged as a certificate or just raw keys.
-Both RSA and ECDSA keys are supported and the supported signing algorithms are: RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and ES512.
+RSA, ECDSA and ML-DSA keys are supported and the supported signing algorithms are: RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512, ML-DSA-44, ML-DSA-65 and ML-DSA-87.
+ML-DSA has platform requirements and caveats of its own, see :ref:`ML-DSA <refMlDsa>`.
 
 You can use multiple signing keys simultaneously, but only one signing key per algorithm is supported.
 The first signing key you register is considered the default signing key.
