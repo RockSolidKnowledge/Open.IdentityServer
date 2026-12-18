@@ -4,7 +4,7 @@ Welcome to Open.IdentityServer
 .. image:: images/OpenIdentityServer.png
    :align: center
 
-Open.IdentityServer is an OpenID Connect and OAuth 2.0 framework for ASP.NET Core. It holds OpenID Foundation certification for the OpenID Provider (OP) and Logout profiles.
+Open.IdentityServer is an OpenID Connect and OAuth 2.0 framework for ASP.NET Core. It holds OpenID Foundation certification for the `OpenID Provider (OP) <https://openid.net/certification/certified-openid-providers-profiles/>`_ and `Logout profiles <https://openid.net/certification/certified-openid-providers-for-logout-profiles/>`_
 
 .. note:: 
    Open.IdentityServer is an independent open‑source project led by Rock Solid Knowledge, based on the Apache 2.0 licensed IdentityServer4 codebase. It is not affiliated with or endorsed by Duende Software or the original IdentityServer4 authors.
