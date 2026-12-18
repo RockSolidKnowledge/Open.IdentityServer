@@ -1,6 +1,6 @@
 ﻿// Copyright (c) Brock Allen & Dominick Baier. All rights reserved.
+// Modified by Rock Solid Knowledge Ltd. Copyright in modifications 2026, Rock Solid Knowledge Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
-
 
 using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
@@ -36,17 +36,17 @@ public class TestUserStore
     public bool ValidateCredentials(string username, string password)
     {
         var user = FindByUsername(username);
-            
+
         if (user != null)
         {
             if (string.IsNullOrWhiteSpace(user.Password) && string.IsNullOrWhiteSpace(password))
             {
                 return true;
             }
-                
+
             return user.Password.Equals(password);
         }
-            
+
         return false;
     }
 
@@ -147,6 +147,48 @@ public class TestUserStore
             ProviderName = provider,
             ProviderSubjectId = userId,
             Claims = filtered
+        };
+
+        // add user to in-memory store
+        _users.Add(user);
+
+        return user;
+    }
+
+
+    /// <summary>
+    /// Creates a new user
+    /// </summary>
+    /// <param name="username">The username</param>
+    /// <param name="password">The password</param>
+    /// <param name="email">The email address</param>
+    /// <returns>The newly created <see cref="TestUser"/>.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="username"/> already exists.</exception>
+    public TestUser CreateUser(string username, string password, string email = null)
+    {
+        // check for existing user
+        if (_users.Any(x => string.Equals(x.Username, username, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException($"User with username '{username}' already exists.");
+        }
+
+        // create new unique subject id
+        var sub = CryptoRandom.CreateUniqueId(format: CryptoRandom.OutputFormat.Hex);
+
+        // add email to claims if provided
+        var claims = new List<Claim>();
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            claims.Add(new Claim(JwtClaimTypes.Email, email));
+        }
+
+        // create new user
+        var user = new TestUser
+        {
+            SubjectId = sub,
+            Username = username,
+            Password = password,
+            Claims = claims
         };
 
         // add user to in-memory store

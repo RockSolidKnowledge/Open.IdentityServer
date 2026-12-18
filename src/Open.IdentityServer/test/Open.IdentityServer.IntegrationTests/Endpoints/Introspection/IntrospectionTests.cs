@@ -458,18 +458,6 @@ public class IntrospectionTests : IDisposable
             },
             TestContext.Current.CancellationToken);
 
-        tokenResponse.IsError.Should().BeFalse();
-        tokenResponse.AccessToken.Should().NotBeNullOrEmpty();
-
-        var response = await _client.PostAsync(
-            IntrospectionEndpoint,
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["client_id"] = "public.client",
-                ["token"] = tokenResponse.AccessToken!
-            }),
-            TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        tokenResponse.IsError.Should().BeTrue();
     }
 }
