@@ -280,7 +280,7 @@ public class ClientCredentialsClient : IDisposable
 
 
     [Fact]
-    public async Task Request_For_client_with_no_secret_and_basic_authentication_should_succeed()
+    public async Task Request_For_client_with_no_secret_and_basic_authentication_should_not_succeed()
     {
         var response = await _client.RequestClientCredentialsTokenAsync(new ClientCredentialsTokenRequest
         {
@@ -289,20 +289,8 @@ public class ClientCredentialsClient : IDisposable
             Scope = "api1"
         }, TestContext.Current.CancellationToken);
 
-        response.IsError.Should().Be(false);
-        response.ExpiresIn.Should().Be(3600);
-        response.TokenType.Should().Be("Bearer");
-        response.IdentityToken.Should().BeNull();
-        response.RefreshToken.Should().BeNull();
-
-        var payload = GetPayload(response);
-
-        ((JsonElement)payload["iss"]).GetString().Should().BeEquivalentTo("https://idsvr4");
-        ((JsonElement)payload["client_id"]).GetString().Should().BeEquivalentTo("client.no_secret");
-        ((JsonElement)payload["aud"]).GetString().Should().BeEquivalentTo("api");
-
-        var scopes = ((JsonElement)payload["scope"]).EnumerateArray();
-        scopes.First().ToString().Should().Be("api1");
+        response.IsError.Should().BeTrue();
+        response.Error.Should().Be(OidcConstants.TokenErrors.InvalidClient);
     }
 
     [Fact]
