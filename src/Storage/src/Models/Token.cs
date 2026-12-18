@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace Open.IdentityServer.Models;
 
@@ -144,13 +145,12 @@ public class Token
     /// The scopes.
     /// </value>
     public IEnumerable<string> Scopes => Claims.Where(x => x.Type == Constants.JwtClaimTypes.Scope).Select(x => x.Value);
-
-
+    
     /// <summary>
     /// Indicates if access tokens require a JTI claim (could be inferred by composition of existing access token)
     /// </summary>
     /// <value>
     /// Boolean true or false value
     /// </value>
-    public bool IncludeJwtId { get; set; } 
+    public bool IncludeJwtId { get; set; }
 }

@@ -2,7 +2,6 @@
 // Modified by Rock Solid Knowledge Ltd. Copyright in modifications 2026, Rock Solid Knowledge Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
-
 using Open.IdentityServer.Utility;
 using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Extensions;
@@ -386,7 +385,11 @@ public class DiscoveryResponseGenerator : IDiscoveryResponseGenerator
                 }
             }
         }
-        
+
+        if (!Options.DPoP.SupportedDPoPSigningAlgorithms.IsNullOrEmpty())
+        {
+            entries.Add(OidcConstants.Discovery.DPoPSigningAlgorithmsSupported, Options.DPoP.SupportedDPoPSigningAlgorithms);
+        }
 
         return entries;
     }
