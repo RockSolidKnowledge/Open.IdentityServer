@@ -24,6 +24,8 @@ A huge thank you to everyone listed below.
 
 [Eric Quist](https://github.com/equist)
 
+[Scalepoint](https://scalepoint.com/)
+
 ## Become a Supporter
 
 If your organisation relies on Open.IdentityServer, you can help support its continued development by purchasing a Supporter Licence.
