@@ -114,12 +114,6 @@ public class DefaultDPoPProofValidator(
         
         if (proofToken.TryGetHeaderValue("alg", out string algorithm))
         {
-            // if (!IdentityServerConstants.SupportedSigningAlgorithms.Contains(algorithm))
-            // {
-            //     logger.LogDebug("DPoP proof signed with '{SigningAlg}' an unsupported algorithm", algorithm);
-            //     return (DPoPProofValidationResult.Invalid(description: ValidationConstants.DPoPErrorDescriptions.UnsupportedDPoPSigningAlgorithm) ,null);
-            // }
-            
             if (!options.DPoP.SupportedDPoPSigningAlgorithms.Contains(algorithm))
             {
                 logger.LogDebug("DPoP proof signed with '{SigningAlg}' a disabled algorithm", algorithm);
