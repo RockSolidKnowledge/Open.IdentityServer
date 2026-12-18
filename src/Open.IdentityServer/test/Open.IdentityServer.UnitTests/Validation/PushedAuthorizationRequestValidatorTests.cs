@@ -74,13 +74,14 @@ public class PushedAuthorizationRequestValidatorTests
 
     private void StubAuthorizeRequestValidatorSuccess(NameValueCollection? parameters = null)
     {
-        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                It.Is<AuthorizeRequestValidationContext>(c => c.Parameters == (parameters ?? new NameValueCollection()) && c.Subject == null)))
-              .ReturnsAsync(new AuthorizeRequestValidationResult(new ValidatedAuthorizeRequest
-                {
-                    Client = new Client(),
-                    Raw = new NameValueCollection(),
-                }));
+        authorizeRequestValidator.Setup(arv => arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == (parameters ?? new NameValueCollection()) && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(new ValidatedAuthorizeRequest
+            {
+                Client = new Client(),
+                Raw = new NameValueCollection(),
+            }));
     }
 
     [Fact]
@@ -179,8 +180,8 @@ public class PushedAuthorizationRequestValidatorTests
             .ReturnsAsync(dpopValidationResult);
         
         authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters,
-                null))
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
         
         PushAuthorizationRequestValidationResult result = await sut
@@ -208,8 +209,9 @@ public class PushedAuthorizationRequestValidatorTests
         dPoPProofValidator.Setup(x => x.ValidateProof(expectedValidatedAuthorizeRequest.Client))
             .ReturnsAsync(dpopValidationResult);
         
-        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(parameters,
-                null))
+        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
         
         PushAuthorizationRequestValidationResult result = await sut
@@ -238,8 +240,8 @@ public class PushedAuthorizationRequestValidatorTests
             .ReturnsAsync(DPoPProofValidationResult.NotPresent);
         
         authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters,
-                null))
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
         
         PushAuthorizationRequestValidationResult result = await sut
@@ -268,8 +270,8 @@ public class PushedAuthorizationRequestValidatorTests
             .ReturnsAsync(dpopValidationResult);
         
         authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters,
-                null))
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
         
         PushAuthorizationRequestValidationResult result = await sut
@@ -299,8 +301,8 @@ public class PushedAuthorizationRequestValidatorTests
             .ReturnsAsync(dpopValidationResult);
         
         authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters,
-                null))
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
         
         PushAuthorizationRequestValidationResult result = await sut
