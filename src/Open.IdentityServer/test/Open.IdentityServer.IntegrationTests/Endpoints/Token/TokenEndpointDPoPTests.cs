@@ -626,7 +626,7 @@ public class TokenEndpointDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
     [Trait("Category", Category)]
     public async Task ClientCredentials_WhenProofRequired_AndProofMissing_ShouldReturnInvalidDPoPProof()
     {
-        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, requireDPoP: true);
+        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, requireDPoP: true, isPublic: false);
 
         var data = new Dictionary<string, string>
         {
@@ -651,7 +651,7 @@ public class TokenEndpointDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
     [Trait("Category", Category)]
     public async Task ClientCredentials_AndProofValid_ShouldValidateAndReturnAccessTokenWithCnfJktClaim()
     {
-        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, requireDPoP: true);
+        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, requireDPoP: true, isPublic: false);
 
         var key = DPoPProofGenerator.CreateDPoPKey();
         var keyThumb = DPoPProofGenerator.Thumprint(key);

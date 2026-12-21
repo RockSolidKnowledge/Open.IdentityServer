@@ -27,7 +27,7 @@ public class IntrospectionDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
     [InlineData(AccessTokenType.Reference, true)] //Reference Token Client
     public async Task Introspect_WhenDPoPTokenUsed_ShouldContainCnfInResponse(AccessTokenType tokenType, bool dpopRequired)
     {
-        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, accessTokenType: tokenType, requireDPoP: dpopRequired);
+        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, accessTokenType: tokenType, requireDPoP: dpopRequired, isPublic: false);
 
         SecurityKey key = DPoPProofGenerator.CreateDPoPKey();
         string keyThumb = DPoPProofGenerator.Thumprint(key);
@@ -52,7 +52,7 @@ public class IntrospectionDPoPTests(ITestOutputHelper testOutputHelper) : DPoPTe
     [Fact]
     public async Task Introspect_WhenBearerTokenUsed_ShouldNotContainCnfInResponse()
     {
-        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, accessTokenType: AccessTokenType.Reference, requireDPoP: false);
+        ConfigureClient(grantTypes: GrantTypes.ClientCredentials, accessTokenType: AccessTokenType.Reference, requireDPoP: false, isPublic: false);
 
         string accessToken = await GetAccessToken(key: null);
         TokenIntrospectionResponse introspectResponse = await PerformIntrospection(accessToken);
