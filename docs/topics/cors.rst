@@ -60,3 +60,18 @@ The one scenario where there might be a conflict between your use of the ASP.NET
 Given the design of the ASP.NET Core's CORS services and middleware, Open.IdentityServer implements its own custom ``ICorsPolicyProvider`` and registers it in the DI system.
 Fortunately, the Open.IdentityServer implementation is designed to use the decorator pattern to wrap any existing  ``ICorsPolicyProvider`` that is already registered in DI.
 What this means is that you can also implement the ``ICorsPolicyProvider``, but it simply needs to be registered prior to Open.IdentityServer in DI (e.g. in ``ConfigureServices``).
+
+DPoP and browser clients
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+A cross-origin browser request containing a ``DPoP`` header requires CORS
+preflight. The default Open.IdentityServer policy allows request headers
+for permitted origins on its configured CORS paths.
+
+A browser client using nonce validation must also be able to read the
+``DPoP-Nonce`` response header. The default policy does not expose that
+header, so configure an appropriate host or proxy CORS policy to expose it.
+
+The PAR endpoint is not included in the default CORS paths. If browser-based
+PAR requests are required, configure CORS for that endpoint and ensure the
+policy also exposes ``DPoP-Nonce`` when nonce validation is used.

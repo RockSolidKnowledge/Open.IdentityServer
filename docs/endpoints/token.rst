@@ -38,6 +38,34 @@ Furthermore the token endpoint can be extended to support extension grant types.
 ``resource``
     :ref:`resource indicator <refResourceIndicators>` for the token request. Must be a valid URI. If follwing an authorize request, must also be a resource originally granted in that authorize request.
 
+DPoP
+^^^^
+
+A client can send a signed proof JWT in the ``DPoP`` HTTP request header.
+The proof header contains ``typ`` set to ``dpop+jwt``, an allowed ``alg``,
+and the public key in ``jwk``. The proof must contain ``jti``, ``htm``,
+``htu`` and ``iat`` claims. The client's DPoP validation mode determines
+whether the issuance time is checked and whether a nonce is required.
+Use a new proof for each request.
+
+If the authorization code is bound to a DPoP key, the proof must use that
+key. A successful request with a valid proof returns ``token_type`` as
+``DPoP`` and binds the access token to the proof's public key.
+
+When a refresh token is issued with a DPoP proof, this implementation
+requires a proof when the refresh token is redeemed. If the client does
+not require a client secret, the proof must use the original key.
+Otherwise, it can use a different key. An unbound refresh token cannot
+be upgraded to DPoP during redemption.
+
+RFC 9449 binds public-client refresh tokens to the DPoP key, but describes
+confidential-client refresh tokens as bound to the authenticated client
+rather than the DPoP key.
+
+Invalid proofs return ``invalid_dpop_proof``. When a nonce is required,
+the server can return ``use_dpop_nonce`` and a ``DPoP-Nonce`` response
+header. Retry with a new proof containing the supplied nonce.
+
 Example
 ^^^^^^^
 

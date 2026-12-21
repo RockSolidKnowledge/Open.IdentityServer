@@ -1,8 +1,11 @@
 ﻿// Copyright (c) Brock Allen & Dominick Baier. All rights reserved.
+// Modified by Rock Solid Knowledge Ltd. Copyright in modifications 2026, Rock Solid Knowledge Ltd.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
+using System;
 using Open.IdentityServer.Models;
 using System.Collections.Generic;
+using System.Text.Json;
 
 namespace Open.IdentityServer.Validation;
 
@@ -90,4 +93,34 @@ public class ValidatedTokenRequest : ValidatedRequest
     /// The resource indicator
     /// </value>
     public string RequestedResourceIndicator { get; set; }
+
+    /// <summary>
+    /// Gets or sets the validated DPoP proof thumbprint. Setting a non-blank
+    /// value replaces any existing Confirmation value with a DPoP confirmation.
+    /// Setting null, empty, or whitespace preserves the existing Confirmation.
+    /// </summary>
+    /// <value>
+    /// If a DPoP proof is in the request and is valid, this is the public key 
+    /// thumbprint; if null, no proof is provided
+    /// </value>
+    public string ValidatedDPoPProofThumbprint
+    {
+        get;
+        set
+        {
+            field = value;
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            Dictionary<string, string> newCnfClaim = new Dictionary<string, string>
+            {
+                [JwtClaimTypes.ConfirmationMethods.JwkThumbprint] = value
+            };
+
+            Confirmation = JsonSerializer.Serialize(newCnfClaim);
+        }
+    }
 }

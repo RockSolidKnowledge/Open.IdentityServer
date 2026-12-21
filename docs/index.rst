@@ -105,6 +105,7 @@ Open.IdentityServer enables the following features in your applications:
    topics/resource_indicators
    topics/pop
    topics/mtls
+   topics/dpop
    topics/request_object
    topics/pushed_authorization
    topics/custom_token_request_validation

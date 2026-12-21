@@ -24,8 +24,21 @@ The request accepts the authorization request parameters supported by the :ref:`
     The response type requested by the client (required).
 ``state``, ``nonce``, ``code_challenge`` and ``code_challenge_method``
     Optional authorization request parameters as described in the :ref:`authorize endpoint <refAuthorize>` documentation.
+``dpop_jkt``
+    Optional DPoP public key thumbprint, as described in the
+    :ref:`authorize endpoint <refAuthorize>` documentation.
 
 The ``request_uri`` parameter is not allowed at this endpoint. Request objects can be used according to the authorization request validation rules, but a PAR request cannot contain another request URI.
+
+The request can also include a ``DPoP`` HTTP header containing a signed
+DPoP proof for the PAR endpoint. The proof's public key thumbprint binds
+the resulting authorization code. If ``dpop_jkt`` is also supplied, it
+must match the proof's public key thumbprint.
+
+The proof is optional at this endpoint, including when the client requires
+DPoP at the token endpoint. Invalid proofs return ``invalid_dpop_proof``.
+When a nonce is required, the server can return ``use_dpop_nonce`` and a
+``DPoP-Nonce`` response header. Retry with a new proof containing that nonce.
 
 Response
 ^^^^^^^^

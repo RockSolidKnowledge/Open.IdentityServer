@@ -5,4 +5,6 @@ By default, OAuth access tokens are so called *bearer* tokens. This means they a
 *Proof-of-Possession* (short PoP) tokens are bound to the client that requested the token. 
 If that token leaks, it cannot be used by anyone else (compare to a credit card - well at least in an ideal world).
 
-Open.IdentityServer supports PoP tokens by using the :ref:`Mutual TLS mechanism <refMutualTLS>`.
+Open.IdentityServer supports PoP token issuance using
+:ref:`Mutual TLS <refMutualTLS>` and :ref:`DPoP <refDPoP>`.
+The API must enforce the corresponding token binding.
