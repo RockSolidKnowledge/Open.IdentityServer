@@ -19,7 +19,9 @@ Read-only key store
 -------------------
 
 The compatibility key store reads signing keys from the ``Keys`` table in the
-operational store. It does not create, update, delete, or rotate keys.
+operational store. It does not create, update, delete, or rotate keys.  If you need 
+automatic key rotation, see our KeyRotation component on the 
+`identityserver.com products page <https://www.identityserver.com/products>`_.
 
 The store can provide:
 
