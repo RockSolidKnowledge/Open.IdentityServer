@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,7 @@ using Xunit;
 
 namespace Open.IdentityServer.UnitTests.Validation.Default;
 
-public class PatternMatchingClientMetadataReferenceTrustValidatorTests
+public class SimpleClientInitiatedMetadataDocumentReferenceTrustValidatorTests
 {
     [Theory]
     [InlineData("https://trusted.example/clients/app.json", true)]
@@ -64,21 +65,23 @@ public class PatternMatchingClientMetadataReferenceTrustValidatorTests
     [InlineData(PermitWhen.Matched, "https://other.example/clients/app.json", false)]
     [InlineData(PermitWhen.NotMatched, "https://trusted.example/clients/app.json", false)]
     [InlineData(PermitWhen.NotMatched, "https://other.example/clients/app.json", true)]
+    [InlineData(PermitWhen.Matched,"https%3A%2F%2Ftrusted.example%2Fclients%2Fapps%2Fexample.json",true)]
     public async Task IsTrusted_applies_permit_mode(PermitWhen permit, string reference, bool expected)
     {
         var sut = CreateSut(permit, "https://trusted.example/clients/");
 
+        reference = Uri.UnescapeDataString(reference);
         (await sut.IsTrusted(new Uri(reference))).Should().Be(expected);
     }
     
     [Fact]
-    public async Task IsTrusted_when_uri_tries_to_leave_matched_root_should_fail()
+    public async Task IsTrusted_when_uri_tries_to_leave_matched_root_with_encoded_url_should_fail()
     {
         var sut = CreateSut(PermitWhen.Matched, "https://trusted.com/configurations/");
 
-        (await sut.IsTrusted(new Uri("https://trusted.com/configurations/%2e%2e%2fdanger/app.json"))).Should().BeFalse();
+        (await sut.IsTrusted(new Uri("https://trusted.com/configurations/../danger/app.json"))).Should().BeFalse();
     }
-
+    
     [Fact]
     public async Task IsTrusted_when_multiple_patterns_are_configured_matches_any_pattern()
     {

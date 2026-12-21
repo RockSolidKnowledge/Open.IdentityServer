@@ -96,8 +96,7 @@ public class SimpleClientInitiatedMetadataDocumentReferenceTrustValidator : ICli
     {
         if (pattern.Scheme != reference.Scheme ||
             pattern.Port != reference.Port ||
-            pattern.Host != reference.Host ||
-            reference.AbsolutePath.Contains("%2f"))
+            pattern.Host != reference.Host )
         {
             return false;
         }

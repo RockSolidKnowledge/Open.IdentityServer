@@ -35,6 +35,8 @@ public class ClientInitiatedMetadataDocumentStore(
         using var trace = telemetry.Trace(TelemetryConstants.TraceCategories.Stores, this);
         trace?.AddTag(TelemetryConstants.TagConstants.Client, clientId);
 
+        clientId = Uri.UnescapeDataString(clientId);
+        
         logger.Log(LogLevel.Information,
             "Considering if client ID : {client_id} is a CIMD request or a store request ",clientId);
         

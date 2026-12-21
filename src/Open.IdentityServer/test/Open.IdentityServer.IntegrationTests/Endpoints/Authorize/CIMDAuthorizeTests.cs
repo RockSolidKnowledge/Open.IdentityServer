@@ -119,7 +119,7 @@ public class CIMDAuthorizeTests
         mockPipeline.BrowserClient!.StopRedirectingAfter = 2;
         
         var url = mockPipeline.CreateAuthorizeUrl(
-            clientId: "https://server/clients/client1.json",
+            clientId: "https:%2F%2Fserver/clients/client1.json",
             responseType: "code",
             scope: "openid",
             redirectUri: "https://localhost/signin-oidc",
