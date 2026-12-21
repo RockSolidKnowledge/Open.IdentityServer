@@ -59,6 +59,11 @@ Authentication/Logout
 ``UserSsoLifetime`` `added in 2.3`
     The maximum duration (in seconds) since the last time the user authenticated. Defaults to ``null``.
     You can adjust the lifetime of a session token to control when and how often a user is required to reenter credentials instead of being silently authenticated, when using a web application.
+``CoordinateLifetimeWithUserSession`` `added in 3.0`
+    Controls whether this client's revocable tokens are coordinated with
+    the user session. When ``null`` (the default), uses
+    ``Authentication.CoordinateClientLifetimesWithUserSession``. See
+    :ref:`Server-Side Sessions <refServerSideSessions>`.
 
 Token
 ^^^^^
@@ -75,9 +80,9 @@ Token
 ``SlidingRefreshTokenLifetime``
     Sliding lifetime of a refresh token in seconds. Defaults to 1296000 seconds / 15 days
 ``RefreshTokenUsage``
-    ``ReUse`` the refresh token handle will stay the same when refreshing tokens
-    
-    ``OneTime`` the refresh token handle will be updated when refreshing tokens. This is the default.
+    ``ReUse`` the refresh token handle will stay the same when refreshing tokens. This is the default.
+
+    ``OneTimeOnly`` the refresh token handle will be updated when refreshing tokens
 ``RefreshTokenExpiration``
     ``Absolute`` the refresh token will expire on a fixed point in time (specified by the AbsoluteRefreshTokenLifetime). This is the default.
     
@@ -144,5 +149,4 @@ Unused :ref:`Compatibility <refCompatibility>` Properties
 ^^^^^^^^^^^
 ``CibaLifetime``
 ``PollingInterval``
-``CoordinateLifetimeWithUserSession``
 ``InitiateLoginUri``
