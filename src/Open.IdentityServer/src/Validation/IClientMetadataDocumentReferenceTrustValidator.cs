@@ -9,7 +9,7 @@ namespace Open.IdentityServer.Validation;
 /// <summary>
 /// Used to determine if a Client Metadata Reference can be used to retrieve client Metadata
 /// </summary>
-public interface IClientMetadataReferenceTrustValidator
+public interface IClientMetadataDocumentReferenceTrustValidator
 {
     /// <summary>
     /// Used to determine if the client metadata reference should be trusted

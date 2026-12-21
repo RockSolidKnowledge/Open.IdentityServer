@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 using System.Net.Http;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Open.IdentityServer;
 using Open.IdentityServer.Configuration;
@@ -510,9 +511,8 @@ public static class IdentityServerBuilderExtensionsAdditional
     /// <param name="builder">the DI builder</param>
     /// <param name="configureClient">Configure the HttpClient used to obtain the client metadata document</param>
     /// <returns>The DI builder</returns>
-    public static IIdentityServerBuilder AddClientInitiatedMetadataDocumentStore<TTrustValidator>(
+    public static IIdentityServerBuilder AddClientInitiatedMetadataDocumentStore(
         this IIdentityServerBuilder builder , Action<HttpClient> configureClient = null )
-    where TTrustValidator : class,IClientMetadataReferenceTrustValidator
     {
         configureClient ??= c =>
         {
@@ -520,7 +520,6 @@ public static class IdentityServerBuilderExtensionsAdditional
             c.Timeout = TimeSpan.FromSeconds(10);
         };
         
-        builder.Services.AddTransient<IClientMetadataReferenceTrustValidator, TTrustValidator>();
         builder.Services.AddTransient<IClientMetadataReferenceValidator, DefaultClientMetadataReferenceValidator>();
         builder.Services.AddTransient<IClientInitiatedMetadataDocumentLoader, ClientInitiatedMetadataDocumentLoader>();
         builder.Services.AddTransient<IMapClientMetadataDocumentToClient, DefaultClientMetadataMapper>();
@@ -537,5 +536,38 @@ public static class IdentityServerBuilderExtensionsAdditional
         builder.Services.Decorate<IClientStore, ClientInitiatedMetadataDocumentStore>();
 
         return builder;
+    }
+
+    /// <summary>
+    /// Adds a simple client initiated metadata document reference trust validator
+    /// </summary>
+    /// <param name="builder">The DI builder</param>
+    /// <param name="configure">delegate to configure</param>
+    /// <returns></returns>
+    public static IIdentityServerBuilder AddSimpleClientInitiatedMetadataDocumentReferenceTrustValidator(
+        this IIdentityServerBuilder builder , Action<SimpleClientInitiatedMetadataDocumentReferencePathTrustValidatorOptions> configure)
+    {
+        builder.Services.Configure(configure);
+        AddSimpleCIMDReferenceTrustValidator(builder);
+        return builder;
+    }
+    
+    /// <summary>
+    /// Adds a simple client initiated metadata document reference trust validator
+    /// </summary>
+    /// <param name="builder">The DI builder</param>
+    /// <param name="configure">configuration source</param>
+    /// <returns></returns>
+    public static IIdentityServerBuilder AddSimpleClientInitiatedMetadataDocumentReferenceTrustValidator(
+        this IIdentityServerBuilder builder , IConfiguration configure)
+    {
+        builder.Services.Configure<SimpleClientInitiatedMetadataDocumentReferencePathTrustValidatorOptions>(configure);
+        AddSimpleCIMDReferenceTrustValidator(builder);
+        return builder;
+    }
+
+    private static void AddSimpleCIMDReferenceTrustValidator(IIdentityServerBuilder builder)
+    {
+        builder.Services.AddSingleton<IClientMetadataDocumentReferenceTrustValidator, SimpleClientInitiatedMetadataDocumentReferenceTrustValidator>();
     }
 }

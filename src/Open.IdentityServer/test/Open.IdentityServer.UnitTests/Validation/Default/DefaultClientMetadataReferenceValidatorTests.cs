@@ -14,7 +14,7 @@ public class DefaultClientMetadataReferenceValidatorTests
 {
     private readonly IdentityServerOptions options = new();
     private readonly Mock<ILogger<DefaultClientMetadataReferenceValidator>> logger = new();
-    private readonly Mock<IClientMetadataReferenceTrustValidator> trustPolicy = new();
+    private readonly Mock<IClientMetadataDocumentReferenceTrustValidator> trustPolicy = new();
     
     
     [Fact]

@@ -23,7 +23,7 @@ using Xunit;
 #nullable enable
 namespace Open.IdentityServer.IntegrationTests.Endpoints.Authorize;
 
-public class TrustAllClientReferencesValidator : IClientMetadataReferenceTrustValidator
+public class TrustAllClientReferencesValidator : IClientMetadataDocumentReferenceTrustValidator
 {
     
     public ValueTask<bool> IsTrusted(Uri reference)
@@ -89,9 +89,14 @@ public class CIMDAuthorizeTests
             {
                 sc
                     .AddIdentityServerBuilder()
-                    .AddClientInitiatedMetadataDocumentStore<TrustAllClientReferencesValidator>();
+                    .AddClientInitiatedMetadataDocumentStore()
+                    .AddSimpleClientInitiatedMetadataDocumentReferenceTrustValidator(o =>
+                    {
+                        o.MatchingUris = ["https://server/clients/"];
+                    });
 
                 sc.AddTransient<IClientMetadataDocumentClient>(sp => new ClientMetadataDocumentHttpClient(client));
+                
             },
             app =>
             {
