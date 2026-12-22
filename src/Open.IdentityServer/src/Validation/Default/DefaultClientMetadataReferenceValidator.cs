@@ -14,7 +14,7 @@ namespace Open.IdentityServer.Validation;
 /// <summary>
 /// The default Client Metadata Identifier Validator, will validate based on the RFC rules 
 /// https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/
-/// Finally consults a collection of metadata reference trust validators,
+/// Finally consults a metadata reference trust validator to see if the reference can be trusted
 /// </summary>
 public class DefaultClientMetadataReferenceValidator(
     IClientMetadataDocumentReferenceTrustValidator trustPolicy,
@@ -28,7 +28,7 @@ public class DefaultClientMetadataReferenceValidator(
     /// <returns>true if it believes this to be a metadata reference, false if not</returns>
     public bool IsMetadataReference(string clientId)
     {
-        return clientId.StartsWith("https://");
+        return clientId.StartsWith("https://" , StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

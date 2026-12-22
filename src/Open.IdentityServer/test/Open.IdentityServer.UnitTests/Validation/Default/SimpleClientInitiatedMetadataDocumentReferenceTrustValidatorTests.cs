@@ -102,7 +102,6 @@ public class SimpleClientInitiatedMetadataDocumentReferenceTrustValidatorTests
     
     [Theory]
     [InlineData("https://*.example/clients/")]
-    [InlineData("https://trusted.example/clients/?query=1")]
     [InlineData("https://trusted.example/clients/#fragment")]
     [InlineData("not a uri")]
     public void Constructor_rejects_invalid_patterns(string pattern)

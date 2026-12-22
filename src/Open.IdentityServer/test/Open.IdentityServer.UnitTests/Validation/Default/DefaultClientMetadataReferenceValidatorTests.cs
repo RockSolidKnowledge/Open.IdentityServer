@@ -22,7 +22,7 @@ public class DefaultClientMetadataReferenceValidatorTests
     {
         var sut = CreateSut();
 
-        bool result = sut.IsMetadataReference("https://open.identityserver.com");
+        bool result = sut.IsMetadataReference("hTtpS://open.identityserver.com");
 
         result.Should().BeTrue();
     }

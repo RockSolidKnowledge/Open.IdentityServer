@@ -83,12 +83,7 @@ public class SimpleClientInitiatedMetadataDocumentReferenceTrustValidator : ICli
         {
             throw new ArgumentException($"{patternAsString} can not contain fragments");
         }
-
-        if (pattern.Query.Length > 0)
-        {
-            throw new ArgumentException($"{patternAsString} can not contain query arguments");
-        }
-
+        
         return pattern;
     }
 
