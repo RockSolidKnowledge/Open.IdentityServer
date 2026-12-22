@@ -912,4 +912,30 @@ public class DiscoveryResponseGeneratorTests
         actual.Should().ContainKey(OidcConstants.Discovery.PromptValuesSupported)
             .WhoseValue.Should().BeEquivalentTo(promptModes);
     }
+    
+    [Fact]
+    public async Task CreateDiscoveryDocumentAsync_WhenAllowDiscoveryOfCIMD_ShouldShowSupport()
+    {
+        var sut = CreateSut();
+        _options.ClientInitiatedMetadataDocuments.AllowDiscovery = true;
+        
+        var actual = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/somepath/", "https://open.ids.url");
+
+        actual.Should()
+            .ContainKey(OidcConstants.Discovery.ClientInitiatedMetadataDocumentSupported)
+            .WhoseValue.Should().Be(true);
+    }
+    
+    [Fact]
+    public async Task CreateDiscoveryDocumentAsync_WhenAllowDiscoveryOfCIMDSetToFalse_ShouldNotShowSupport()
+    {
+        var sut = CreateSut();
+        _options.ClientInitiatedMetadataDocuments.AllowDiscovery = false;
+        
+        var actual = await sut.CreateDiscoveryDocumentAsync("https://open.ids.url/somepath/", "https://open.ids.url");
+
+        actual.Should()
+            .NotContainKey(OidcConstants.Discovery.ClientInitiatedMetadataDocumentSupported);
+
+    }
 }

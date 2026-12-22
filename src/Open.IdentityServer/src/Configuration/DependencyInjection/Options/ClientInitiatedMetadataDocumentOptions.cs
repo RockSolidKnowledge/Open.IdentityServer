@@ -36,4 +36,9 @@ public class ClientInitiatedMetadataDocumentOptions
         Maximum:TimeSpan.FromMinutes(15),
         Default:TimeSpan.FromSeconds(60));
 
+    /// <summary>
+    /// Used to show that CIMD is supported, set to true to make it discoverable
+    /// </summary>
+    public bool AllowDiscovery { get; set; } = false;
+
 }
