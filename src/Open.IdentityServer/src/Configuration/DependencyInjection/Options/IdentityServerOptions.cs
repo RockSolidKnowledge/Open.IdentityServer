@@ -69,7 +69,7 @@ public class IdentityServerOptions
     /// A null or empty collection will omit the "request_object_signing_alg_values_supported" entry from the discovery document.
     /// </summary>
     public ICollection<string> SupportedRequestObjectSigningAlgorithms { get; set; } 
-        = IdentityServerConstants.SupportedSigningAlgorithms.ToHashSet();
+        = IdentityServerConstants.SupportedSigningAlgorithms.Where(algorithm => !algorithm.IsMlDsaAlgorithm()).ToHashSet();
 
     /// <summary>
     /// Gets or sets the endpoint configuration.
