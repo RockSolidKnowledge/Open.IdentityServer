@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+    </PropertyGroup>
+    
+    <ItemGroup>
+        <PackageReference Include="Duende.AccessTokenManagement" Version="4.3.0" />
+        <PackageReference Include="Duende.AccessTokenManagement.OpenIdConnect" Version="4.3.0" />
+        <PackageReference Include="Duende.IdentityModel.OidcClient.Extensions" Version="7.1.1" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16"/>
+    </ItemGroup>
+    
+    <ItemGroup>
+      <ProjectReference Include="..\..\Clients\src\Constants\Constants.csproj" />
+    </ItemGroup>
+
+</Project>

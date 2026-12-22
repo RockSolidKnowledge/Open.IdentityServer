@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="../Clients/src/Constants/Constants.csproj" />
+  <Project Path="DPoPApi/DPoPApi.csproj" />
+  <Project Path="DPoPConsoleClientCredentialsFlow/DPoPConsoleClientCredentialsFlow.csproj" />
+  <Project Path="DPoPMvcCode/DPoPMvcCode.csproj" />
+  <Project Path="IdentityServer/IdentityServer.csproj" />
+</Solution>
