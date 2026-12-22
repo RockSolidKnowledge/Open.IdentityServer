@@ -65,3 +65,24 @@ The following components rely on ``IDistributedCache``:
 * ``DefaultReplayCache``
 * ``DistributedDeviceFlowThrottlingService``
 * ``DistributedCacheAuthorizationParametersMessageStore``
+
+.. _refDPoPDeployment:
+
+DPoP deployment considerations
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+DPoP proof replay detection uses ``IReplayCache``. The default implementation
+uses ``IDistributedCache``; configure a shared cache for multiple server
+instances. The default replay check and insertion are separate operations
+and do not prevent concurrent replay atomically.
+
+Server-issued DPoP nonces use ASP.NET Core data protection. Instances must
+share compatible data protection keys and application configuration so that
+a nonce issued by one instance can be validated by another.
+
+DPoP proofs contain the external target request URL. Configure trusted
+forwarded headers and request path handling before Open.IdentityServer so
+it sees the external scheme, host and path. Restore any proxy-stripped
+prefix as the request path base. For path-based mutual TLS, the proof uses
+the original external mTLS endpoint path, not the internally rewritten path.
+Only trust forwarded headers from known proxies.

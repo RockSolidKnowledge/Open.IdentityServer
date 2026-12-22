@@ -12,7 +12,6 @@ using System;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Open.IdentityServer.Logging.Models;
 using Open.IdentityServer.Utility;
@@ -62,17 +61,18 @@ internal class AuthorizeRequestValidator : IAuthorizeRequestValidator
         _logger = logger;
     }
 
-    public async Task<AuthorizeRequestValidationResult> ValidateAsync(NameValueCollection parameters,
-        ClaimsPrincipal subject = null)
+    public async Task<AuthorizeRequestValidationResult> ValidateAsync(AuthorizeRequestValidationContext validationContext)
     {
+        ArgumentNullException.ThrowIfNull(validationContext);
+        
         using var trace = _telemetry.Trace(TelemetryConstants.TraceCategories.Validation, this);
         _logger.LogDebug("Start authorize request protocol validation");
 
         var request = new ValidatedAuthorizeRequest
         {
             Options = _options,
-            Subject = subject ?? Principal.Anonymous,
-            Raw = parameters ?? throw new ArgumentNullException(nameof(parameters))
+            Subject = validationContext.Subject ?? Principal.Anonymous,
+            Raw = validationContext.Parameters
         };
 
         // load client_id
@@ -125,7 +125,7 @@ internal class AuthorizeRequestValidator : IAuthorizeRequestValidator
             return scopeResult;
         }
 
-        // nonce, prompt, acr_values, login_hint etc.
+        // nonce, prompt, acr_values, login_hint, dpop_jkt etc.
         var optionalResult = await ValidateOptionalParametersAsync(request);
         if (optionalResult.IsError)
         {
@@ -950,6 +950,21 @@ internal class AuthorizeRequestValidator : IAuthorizeRequestValidator
             }
         }
 
+        //////////////////////////////////////////////////////////
+        // check dpop key binding
+        //////////////////////////////////////////////////////////
+        var thumbprint = request.Raw.Get(OidcConstants.AuthorizeRequest.DPoPKeyThumbprint);
+        if (thumbprint.IsPresent() && request.ResponseType.Contains(OidcConstants.ResponseTypes.Code))
+        {
+            if (thumbprint.Length > _options.InputLengthRestrictions.DPoPKeyThumbprint)
+            {
+                LogError("DPoP Thumbprint values too long", request);
+                return Invalid(request, description: $"Invalid {OidcConstants.AuthorizeRequest.DPoPKeyThumbprint}");
+            }
+        
+            request.DPoPThumbprint = thumbprint;
+        }
+        
         return Valid(request);
     }
 

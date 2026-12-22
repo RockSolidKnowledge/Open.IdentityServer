@@ -5,7 +5,7 @@
         <ExtensionsVersion>10.0.14</ExtensionsVersion>
         <EntityFrameworkVersion>10.0.14</EntityFrameworkVersion>
 
-        <IdentityServerVersion>3.1.6-*</IdentityServerVersion>
+        <IdentityServerVersion>4.0.0-*</IdentityServerVersion>
     </PropertyGroup>
 
     <ItemGroup>
@@ -46,6 +46,7 @@
         <PackageReference Update="System.Security.Principal.Windows" Version="5.0.0"/>
 
         <!--microsoft asp.net core -->
+        <PackageReference Update="Microsoft.AspNetCore.Authentication.Abstractions" Version="2.3.14" />
         <PackageReference Update="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="$(FrameworkVersion)"/>
         <PackageReference Update="Microsoft.AspNetCore.TestHost" Version="$(FrameworkVersion)"/>
         <PackageReference Update="Microsoft.AspNetCore.Identity" Version="$(FrameworkVersion)"/>

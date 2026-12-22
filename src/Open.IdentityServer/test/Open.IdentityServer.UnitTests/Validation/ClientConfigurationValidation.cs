@@ -8,6 +8,7 @@ using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Models;
 using Open.IdentityServer.Validation;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Moq;
 using Open.IdentityServer.Services;
@@ -59,7 +60,7 @@ public class ClientConfigurationValidation
         {
             ClientId = "id",
             AllowedGrantTypes = GrantTypes.ClientCredentials,
-            RequireClientSecret = false,
+            RequireClientSecret = true,
             AllowedScopes = { "foo" },
 
             AccessTokenLifetime = 0
@@ -506,6 +507,33 @@ public class ClientConfigurationValidation
         _telemetry.Verify(t => t.Trace(
             TelemetryConstants.TraceCategories.Validation, _validator, "ValidateAsync"));
         _trace.Verify(t => t.Dispose(), Times.Once);
+    }
+    
+    public static TheoryData<ICollection<string>> AllClientCredentialsGrants =>
+        new TheoryData<ICollection<string>>
+        {
+            GrantTypes.ImplicitAndClientCredentials,
+            GrantTypes.CodeAndClientCredentials,
+            GrantTypes.HybridAndClientCredentials,
+            GrantTypes.ClientCredentials,
+            GrantTypes.ResourceOwnerPasswordAndClientCredentials,
+        };
+    
+    [Theory]
+    [Trait("Category", Category)]
+    [MemberData(nameof(AllClientCredentialsGrants))]
+    public async Task Client_credentials_without_requiring_client_secret_should_fail(ICollection<string> grantTypes)
+    {
+        var client = new Client
+        {
+            ClientId = "id",
+            AllowedGrantTypes = grantTypes,
+            RequireClientSecret = false,
+            AllowedScopes = { "foo" },
+            RedirectUris = { "http://callback" }
+        };
+
+        await ShouldFailAsync(client, "Client credentials grant type should require a client secret, but RequireClientSecret is false");
     }
 
     private async Task<ClientConfigurationValidationContext> ValidateAsync(Client client)

@@ -76,4 +76,20 @@ public class CryptoHelperTests
         Action act = () => algorithm.GetCurveNameForAlgorithm();
         act.Should().Throw<NotSupportedException>();
     }
+
+    // The access token and the expected values are the examples in the OpenID Connect Token Hash Algorithm
+    // Implementer's Guide (draft 00), section 3; RS256 is the control from OpenID Connect Core.
+    [Theory]
+    [InlineData("RS256", "xsZZrUssMXjL3FBlzoSh2g")]
+    [InlineData("ML-DSA-44", "sB_U72jyb0WgtX8TsVoqJnm6CD295W9gfSDRxkilB3I")]
+    [InlineData("ML-DSA-65", "sB_U72jyb0WgtX8TsVoqJnm6CD295W9gfSDRxkilB3I")]
+    [InlineData("ML-DSA-87", "sB_U72jyb0WgtX8TsVoqJnm6CD295W9gfSDRxkilB3I")]
+    public void CreateHashClaimValue_ShouldMatchTheDraftExamples(string algorithm, string expected)
+    {
+        Assert.SkipWhen(algorithm.StartsWith("ML-DSA-") && !System.Security.Cryptography.Shake256.IsSupported,
+            "SHAKE256 is not supported on this platform");
+
+        CryptoHelper.CreateHashClaimValue("YmJiZTAwYmYtMzgyOC00NzhkLTkyOTItNjJjNDM3MGYzOWIy9sFhvH8K_x8UIHj1osisS57f5DduL", algorithm)
+            .Should().Be(expected);
+    }
 }

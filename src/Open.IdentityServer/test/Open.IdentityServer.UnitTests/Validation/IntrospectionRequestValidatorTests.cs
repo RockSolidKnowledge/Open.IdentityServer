@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Specialized;
+using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;

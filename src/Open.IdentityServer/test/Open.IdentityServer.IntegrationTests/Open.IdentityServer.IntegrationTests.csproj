@@ -35,12 +35,16 @@
         <None Update="identityserver_testing.pfx">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
+        <None Update="identityserver_testing_mldsa65.cer">
+            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+        </None>
         <None Update="xunit.runner.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\..\Open.IdentityServer.Test.Utilities\Open.IdentityServer.Test.Utilities.csproj" />
         <ProjectReference Include="..\..\src\Open.IdentityServer.csproj"/>
     </ItemGroup>
 

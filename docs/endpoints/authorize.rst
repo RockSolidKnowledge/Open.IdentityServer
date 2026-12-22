@@ -49,6 +49,12 @@ This process typically involves authentication of the end-user and optionally co
 ``code_challenge_method``
     ``plain`` indicates that the challenge is using plain text (not recommended)
     ``S256`` indicates the challenge is hashed with SHA256
+``dpop_jkt``
+    Optional JWK SHA-256 thumbprint of the client's DPoP public key. For
+    authorization code and hybrid flows, the authorization code is bound
+    to this key. The token request must include a DPoP proof signed with
+    the corresponding private key. This parameter is ignored for flows
+    that do not return an authorization code.
 ``login_hint``
     can be used to pre-fill the username field on the login page
 ``ui_locales``

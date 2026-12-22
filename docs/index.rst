@@ -95,6 +95,7 @@ Open.IdentityServer enables the following features in your applications:
    topics/events
    topics/open_telemetry
    topics/crypto
+   topics/ml_dsa
    topics/grant_types
    topics/client_authentication
    topics/extension_grants
@@ -105,6 +106,7 @@ Open.IdentityServer enables the following features in your applications:
    topics/resource_indicators
    topics/pop
    topics/mtls
+   topics/dpop
    topics/request_object
    topics/pushed_authorization
    topics/custom_token_request_validation

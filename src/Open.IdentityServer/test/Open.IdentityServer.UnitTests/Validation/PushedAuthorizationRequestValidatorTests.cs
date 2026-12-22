@@ -11,11 +11,13 @@ using Open.IdentityServer.Validation;
 using Xunit;
 
 #nullable enable
+
 namespace IdentityServer.UnitTests.Validation;
 
 public class PushedAuthorizationRequestValidatorTests
 {
     private readonly Mock<IAuthorizeRequestValidator> authorizeRequestValidator = new();
+    private readonly Mock<IDPoPProofValidator> dPoPProofValidator = new();
     private readonly Mock<ILogger<PushedAuthorizationRequestValidator>> logger = new();
     
     private readonly Client callingClient;
@@ -28,7 +30,10 @@ public class PushedAuthorizationRequestValidatorTests
             ClientId = "client",
             ClientName = "Client",
         };
-        validPushAuthorizationRequestValidationContext = new(new NameValueCollection(){ { "client_id", "client" } }, callingClient);
+        validPushAuthorizationRequestValidationContext = new PushedAuthorizationRequestValidationContext(new NameValueCollection(){ { "client_id", "client" } }, callingClient);
+        
+        dPoPProofValidator.Setup(x => x.ValidateProof(It.IsAny<Client>()))
+            .ReturnsAsync(DPoPProofValidationResult.NotPresent());
     }
 
     [Fact]
@@ -64,16 +69,19 @@ public class PushedAuthorizationRequestValidatorTests
             .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
 
         authorizeRequestValidator.Verify(arv=>arv.ValidateAsync(
-                parameters,
-                null),Times.Once);
+                It.Is<AuthorizeRequestValidationContext>(c => c.Parameters == parameters && c.Subject == null)),Times.Once);
     }
 
     private void StubAuthorizeRequestValidatorSuccess(NameValueCollection? parameters = null)
     {
-        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters ?? new NameValueCollection(),
-                null))
-            .ReturnsAsync(new AuthorizeRequestValidationResult(new ValidatedAuthorizeRequest()));
+        authorizeRequestValidator.Setup(arv => arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == (parameters ?? new NameValueCollection()) && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(new ValidatedAuthorizeRequest
+            {
+                Client = new Client(),
+                Raw = new NameValueCollection(),
+            }));
     }
 
     [Fact]
@@ -87,8 +95,7 @@ public class PushedAuthorizationRequestValidatorTests
         var expectedValidatedAuthorizeRequest = new ValidatedAuthorizeRequest();
         
         authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters,
-                null))
+                It.Is<AuthorizeRequestValidationContext>(c => c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
         
         PushAuthorizationRequestValidationResult result = await sut
@@ -111,8 +118,7 @@ public class PushedAuthorizationRequestValidatorTests
         var expectedErrorDescription = "authorize validation failed description";
         
         authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
-                parameters,
-                null))
+                It.Is<AuthorizeRequestValidationContext>(c => c.Parameters == parameters && c.Subject == null)))
             .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest,expectedError,expectedErrorDescription));
         
         PushAuthorizationRequestValidationResult result = await sut
@@ -131,8 +137,7 @@ public class PushedAuthorizationRequestValidatorTests
 
         StubAuthorizeRequestValidatorSuccess(validPushAuthorizationRequestValidationContext.RequestParameters);
         
-        PushAuthorizationRequestValidationResult result = await sut.ValidateAsync(
-            validPushAuthorizationRequestValidationContext,CancellationToken.None);
+        PushAuthorizationRequestValidationResult result = await sut.ValidateAsync(validPushAuthorizationRequestValidationContext, CancellationToken.None);
         
         VerifyLog(LogLevel.Debug,"Starting pushed authorization request validation");
         VerifyLog(LogLevel.Trace,"Pushed authorization request validation completed. Success.");
@@ -144,7 +149,7 @@ public class PushedAuthorizationRequestValidatorTests
         var sut = CreateSut();
         var parameters = new NameValueCollection()
         {
-            { "client_id", "different-client" }
+            { "client_id", "different-client" },
         };
         var expectedError = OidcConstants.AuthorizeErrors.InvalidRequest;
         
@@ -154,6 +159,158 @@ public class PushedAuthorizationRequestValidatorTests
         
         result.IsError.Should().BeTrue();
         result.Error.Should().Be(expectedError);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_when_called_with_dpop_poof_header_and_is_invalid_should_return_invalid_result()
+    {
+        var sut = CreateSut();
+        var parameters = new NameValueCollection()
+        {
+            { "client_id", "client" }
+        };
+        var expectedValidatedAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Client = new Client { ClientId = "client" },
+            Raw = new NameValueCollection(),
+        };
+
+        var dpopValidationResult = DPoPProofValidationResult.Invalid();
+        dPoPProofValidator.Setup(x => x.ValidateProof(expectedValidatedAuthorizeRequest.Client))
+            .ReturnsAsync(dpopValidationResult);
+        
+        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
+        
+        PushAuthorizationRequestValidationResult result = await sut
+            .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(dpopValidationResult.Error);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_when_called_with_dpop_poof_header_and_is_valid_should_return_good_validation_result_with_jkt_set_in_raw()
+    {
+        var sut = CreateSut();
+        var parameters = new NameValueCollection()
+        {
+            { "client_id", "client" }
+        };
+        var expectedValidatedAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Client = new Client { ClientId = "client" },
+            Raw = new NameValueCollection(),
+        };
+
+        var dpopValidationResult = DPoPProofValidationResult.Valid("fake-thumbprint");
+        dPoPProofValidator.Setup(x => x.ValidateProof(expectedValidatedAuthorizeRequest.Client))
+            .ReturnsAsync(dpopValidationResult);
+        
+        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
+        
+        PushAuthorizationRequestValidationResult result = await sut
+            .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
+        
+        result.ValidatedAuthorizeRequest.Raw[OidcConstants.AuthorizeRequest.DPoPKeyThumbprint].Should().Be("fake-thumbprint");
+        result.IsError.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_when_called_with_dpop_poof_thumbprint_should_return_good_validation_result()
+    {
+        var sut = CreateSut();
+        var parameters = new NameValueCollection()
+        {
+            { "client_id", "client" },
+            { OidcConstants.AuthorizeRequest.DPoPKeyThumbprint, "fake-thumbprint" },
+        };
+        var expectedValidatedAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Client = new Client { ClientId = "client" },
+            Raw = new NameValueCollection(),
+        };
+
+        dPoPProofValidator.Setup(x => x.ValidateProof(expectedValidatedAuthorizeRequest.Client))
+            .ReturnsAsync(DPoPProofValidationResult.NotPresent);
+        
+        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
+        
+        PushAuthorizationRequestValidationResult result = await sut
+            .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_when_called_with_dpop_poof_header_and_dpop_poof_thumbprint_and_thumbprints_match_should_return_good_validation_result_with_jkt_set_in_raw()
+    {
+        var sut = CreateSut();
+        var parameters = new NameValueCollection()
+        {
+            { "client_id", "client" },
+            { OidcConstants.AuthorizeRequest.DPoPKeyThumbprint, "fake-thumbprint" },
+        };
+        var expectedValidatedAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Client = new Client { ClientId = "client" },
+            Raw = new NameValueCollection(),
+        };
+
+        var dpopValidationResult = DPoPProofValidationResult.Valid("fake-thumbprint");
+        dPoPProofValidator.Setup(x => x.ValidateProof(expectedValidatedAuthorizeRequest.Client))
+            .ReturnsAsync(dpopValidationResult);
+        
+        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
+        
+        PushAuthorizationRequestValidationResult result = await sut
+            .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
+
+        result.ValidatedAuthorizeRequest.Raw[OidcConstants.AuthorizeRequest.DPoPKeyThumbprint].Should().Be("fake-thumbprint");
+        result.IsError.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_when_called_with_dpop_poof_header_and_dpop_poof_thumbprint_and_thumbprints_dont_match_should_return_dpop_invalid_result()
+    {
+        var sut = CreateSut();
+        var parameters = new NameValueCollection()
+        {
+            { "client_id", "client" },
+            { OidcConstants.AuthorizeRequest.DPoPKeyThumbprint, "fake-thumbprint" },
+        };
+        var expectedValidatedAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Client = new Client { ClientId = "client" },
+            Raw = new NameValueCollection(),
+        };
+
+        var dpopValidationResult = DPoPProofValidationResult.Valid("other-fake-thumbprint");
+        dPoPProofValidator.Setup(x => x.ValidateProof(expectedValidatedAuthorizeRequest.Client))
+            .ReturnsAsync(dpopValidationResult);
+        
+        authorizeRequestValidator.Setup(arv=>arv.ValidateAsync(
+                It.Is<AuthorizeRequestValidationContext>(c =>
+                    c.Parameters == parameters && c.Subject == null)))
+            .ReturnsAsync(new AuthorizeRequestValidationResult(expectedValidatedAuthorizeRequest));
+        
+        PushAuthorizationRequestValidationResult result = await sut
+            .ValidateAsync(new PushedAuthorizationRequestValidationContext(parameters, callingClient),CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.Error.Should().Be(OidcConstants.TokenErrors.InvalidDPoPProof);
+        result.ErrorDescription.Should().Be(OidcConstants.AuthorizeErrorDescriptions.DPoPProofAndJktMismatch);
     }
     
     private void VerifyLog(LogLevel logLevel, string expectedMessage)
@@ -171,6 +328,6 @@ public class PushedAuthorizationRequestValidatorTests
     
     private PushedAuthorizationRequestValidator CreateSut()
     {
-        return new PushedAuthorizationRequestValidator(authorizeRequestValidator.Object, logger.Object);
+        return new PushedAuthorizationRequestValidator(authorizeRequestValidator.Object, dPoPProofValidator.Object, logger.Object);
     }
 }

@@ -295,6 +295,30 @@ internal class TestClients
             },
             new Client
             {
+                ClientName = "Client Credentials Client - DPoP Required",
+                Enabled = true,
+                ClientId = "client-dpop-req",
+                ClientSecrets = new List<Secret>
+                {
+                    new Secret("secret".Sha256())
+                },
+
+                AllowedGrantTypes = GrantTypes.ClientCredentials,
+                AllowedScopes =
+                [
+                    "openid", "profile", "resource", "resource2",
+                    "urn:valid.resource:Read", "urn:valid.resource:Write", "urn:valid.resource:All",
+                    "valid:Read", "valid:Write", "valid:All",
+                    "All",
+                ],
+
+                AllowOfflineAccess = true,
+
+                AccessTokenType = AccessTokenType.Jwt,
+                RequireDPoP = true,
+            },
+            new Client
+            {
                 ClientName = "Client Credentials Client (restricted)",
                 Enabled = true,
                 ClientId = "client_restricted",
@@ -339,6 +363,25 @@ internal class TestClients
 
                 AllowedGrantTypes = GrantTypes.ResourceOwnerPassword,
                 AllowedScopes = { "openid", "profile", "resource", "resource2" }
+            },
+            new Client
+            {
+                ClientName = "Resource Owner Client - Public - DPoP",
+                Enabled = true,
+                ClientId = "roclient.public.dpop",
+                RequireClientSecret = false,
+
+                AllowedGrantTypes = GrantTypes.ResourceOwnerPassword,
+                
+                AllowedScopes =
+                [
+                    "openid", "profile", "resource", "resource2",
+                    "urn:valid.resource:Read", "urn:valid.resource:Write", "urn:valid.resource:All",
+                    "valid:Read", "valid:Write", "valid:All",
+                    "All",
+                ],
+                
+                AllowOfflineAccess = true,
             },
             new Client
             {

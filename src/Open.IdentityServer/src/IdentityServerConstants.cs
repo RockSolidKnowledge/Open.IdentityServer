@@ -61,6 +61,7 @@ public static class IdentityServerConstants
     {
         public const string IdentityToken = "id_token";
         public const string AccessToken = "access_token";
+        public const string LogoutToken = "logout_token";
     }
 
     public static class ClaimValueTypes
@@ -117,7 +118,11 @@ public static class IdentityServerConstants
 
         SecurityAlgorithms.EcdsaSha256,
         SecurityAlgorithms.EcdsaSha384,
-        SecurityAlgorithms.EcdsaSha512
+        SecurityAlgorithms.EcdsaSha512,
+
+        SecurityAlgorithms.MlDsa44,
+        SecurityAlgorithms.MlDsa65,
+        SecurityAlgorithms.MlDsa87
     };
 
     public enum RsaSigningAlgorithm
@@ -176,5 +181,10 @@ public static class IdentityServerConstants
         public const int DefaultTimeoutSeconds = 10;
         public const string JwtRequestUriHttpClient = "IdentityServer:JwtRequestUriClient";
         public const string BackChannelLogoutHttpClient = "IdentityServer:BackChannelLogoutClient";
+    }
+    
+    public static class ReplayCachePurposes
+    {
+        public const string DPoPJti = "DPoP.Jti.Replay.Cache";
     }
 }
