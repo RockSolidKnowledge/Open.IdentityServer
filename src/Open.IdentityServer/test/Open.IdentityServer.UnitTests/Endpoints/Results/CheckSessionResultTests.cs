@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
 
 
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -88,6 +89,43 @@ public class CheckSessionResultTests
         {
             var html = rdr.ReadToEnd();
             html.Should().Contain($"<script id='cookie-name' type='application/json'>{cookieName}</script>");
+        }
+    }
+
+    [Fact]
+    public async Task concurrent_requests_with_different_cookienames_should_each_get_their_own()
+    {
+        var mismatches = new ConcurrentBag<string>();
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, 2000), async (i, _) =>
+        {
+            var options = new IdentityServerOptions();
+
+            options.Authentication.CheckSessionCookieName = $"tenant{i % 4}.session";
+
+            var html = await RenderAsync(options);
+
+            if (!html.Contains($">{options.Authentication.CheckSessionCookieName}</script>"))
+            {
+                mismatches.Add(options.Authentication.CheckSessionCookieName);
+            }
+        });
+
+        mismatches.Should().BeEmpty();
+
+        return;
+
+        static async Task<string> RenderAsync(IdentityServerOptions options)
+        {
+            var context = new DefaultHttpContext();
+            context.Response.Body = new MemoryStream();
+
+            await new CheckSessionResult(options).ExecuteAsync(context);
+
+            context.Response.Body.Seek(0, SeekOrigin.Begin);
+            using var reader = new StreamReader(context.Response.Body);
+
+            return await reader.ReadToEndAsync();
         }
     }
 }
