@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 using System.Net.Http;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Open.IdentityServer;
 using Open.IdentityServer.Configuration;
@@ -18,6 +19,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Open.IdentityServer.Models;
 using Open.IdentityServer.Services.Default;
+using Open.IdentityServer.Storage.Services;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -500,5 +502,72 @@ public static class IdentityServerBuilderExtensionsAdditional
         builder.Services.TryAddScoped<ISessionManagementService, DefaultSessionManagementService>();
 
         return builder;
+    }
+
+
+    /// <summary>
+    /// Adds support for client initiated metadata document support
+    /// </summary>
+    /// <param name="builder">the DI builder</param>
+    /// <param name="configureClient">Configure the HttpClient used to obtain the client metadata document</param>
+    /// <returns>The DI builder</returns>
+    public static IIdentityServerBuilder AddClientInitiatedMetadataDocumentStore(
+        this IIdentityServerBuilder builder , Action<HttpClient> configureClient = null )
+    {
+        configureClient ??= c =>
+        {
+            c.MaxResponseContentBufferSize = 64 * 1024; // 64 KB
+            c.Timeout = TimeSpan.FromSeconds(10);
+        };
+        
+        builder.Services.AddTransient<IClientMetadataReferenceValidator, DefaultClientMetadataReferenceValidator>();
+        builder.Services.AddTransient<IClientInitiatedMetadataDocumentLoader, ClientInitiatedMetadataDocumentLoader>();
+        builder.Services.AddTransient<IMapClientMetadataDocumentToClient, DefaultClientMetadataMapper>();
+        
+        builder.Services.AddHttpClient<IClientMetadataDocumentClient,ClientMetadataDocumentHttpClient>(configureClient)
+            .ConfigurePrimaryHttpMessageHandler(sp => new HttpClientHandler()
+        {
+            // Need to prevent fetching documents from non verified URLs
+            AllowAutoRedirect = false,
+        });
+
+        builder.AddInMemoryCaching();
+        
+        builder.Services.Decorate<IClientStore, ClientInitiatedMetadataDocumentStore>();
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Adds a simple client initiated metadata document reference trust validator
+    /// </summary>
+    /// <param name="builder">The DI builder</param>
+    /// <param name="configure">delegate to configure</param>
+    /// <returns></returns>
+    public static IIdentityServerBuilder AddSimpleClientInitiatedMetadataDocumentReferenceTrustValidator(
+        this IIdentityServerBuilder builder , Action<SimpleClientInitiatedMetadataDocumentReferencePathTrustValidatorOptions> configure)
+    {
+        builder.Services.Configure(configure);
+        AddSimpleCIMDReferenceTrustValidator(builder);
+        return builder;
+    }
+    
+    /// <summary>
+    /// Adds a simple client initiated metadata document reference trust validator
+    /// </summary>
+    /// <param name="builder">The DI builder</param>
+    /// <param name="configure">configuration source</param>
+    /// <returns></returns>
+    public static IIdentityServerBuilder AddSimpleClientInitiatedMetadataDocumentReferenceTrustValidator(
+        this IIdentityServerBuilder builder , IConfiguration configure)
+    {
+        builder.Services.Configure<SimpleClientInitiatedMetadataDocumentReferencePathTrustValidatorOptions>(configure);
+        AddSimpleCIMDReferenceTrustValidator(builder);
+        return builder;
+    }
+
+    private static void AddSimpleCIMDReferenceTrustValidator(IIdentityServerBuilder builder)
+    {
+        builder.Services.AddSingleton<IClientMetadataDocumentReferenceTrustValidator, SimpleClientInitiatedMetadataDocumentReferenceTrustValidator>();
     }
 }

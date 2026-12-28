@@ -212,6 +212,7 @@ public class DiscoveryResponseGenerator : IDiscoveryResponseGenerator
                   
             }
             AddPushedAuthorizationRequestEndpoint(baseUrl, entries);
+            AddClientInitiatedMetadataDocumentDiscovery(entries);
         }
         
         // logout
@@ -389,6 +390,14 @@ public class DiscoveryResponseGenerator : IDiscoveryResponseGenerator
         
 
         return entries;
+    }
+
+    private void AddClientInitiatedMetadataDocumentDiscovery(Dictionary<string, object> entries)
+    {
+        if (Options.ClientInitiatedMetadataDocuments.AllowDiscovery)
+        {
+            entries.Add(OidcConstants.Discovery.ClientInitiatedMetadataDocumentSupported, true);
+        }
     }
 
     private void AddPushedAuthorizationRequestEndpoint(string baseUrl, Dictionary<string, object> entries)

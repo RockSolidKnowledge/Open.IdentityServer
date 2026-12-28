@@ -939,6 +939,11 @@ public static class OidcConstants
         public const string PushedAuthorizationRequestEndpoint = "pushed_authorization_request_endpoint";
         /// <summary> Used to indicate to a client that it MUST use PAR to perform authorization code flow </summary>
         public const string RequirePushedAuthorizationRequests = "require_pushed_authorization_requests";
+
+        /// <summary>
+        /// Used to indicate that Client Initiated Metadata Document is supported
+        /// </summary>
+        public const string ClientInitiatedMetadataDocumentSupported = "client_id_metadata_document_supported";
     }
 
     /// <summary>
