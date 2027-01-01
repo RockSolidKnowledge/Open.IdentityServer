@@ -25,7 +25,7 @@ namespace Open.IdentityServer.UnitTests.Endpoints.Results;
 /// </summary>
 public abstract class ReturnUrlResultTestBase<TResult> where TResult : ReturnUrlResult
 {
-    protected readonly ValidatedAuthorizeRequest TestAuthorizeRequest = new()
+    protected ValidatedAuthorizeRequest TestAuthorizeRequest = new()
     {
         Raw = new NameValueCollection
         {
@@ -208,6 +208,87 @@ public abstract class ReturnUrlResultTestBase<TResult> where TResult : ReturnUrl
 
         Mock.Get(MessageStore)
             .Verify(x => x.WriteAsync(It.IsAny<Message<IDictionary<string, string[]>>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithRequestObject_ShouldIncludeRequestObjectValuesInReturnUrl()
+    {
+        SetupRequestObject();
+        var sut = CreateSut(messageStore: null);
+
+        await sut.ExecuteAsync(Context);
+
+        var urlDecoded = DecodeLocation();
+        urlDecoded.Should().Contain("client_id=test_client");
+        urlDecoded.Should().Contain("scope=openid");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithRequestObjectAndMessageStore_ShouldPassRequestObjectValuesToStore()
+    {
+        Message<IDictionary<string, string[]>> capturedMessage = null;
+        Mock.Get(MessageStore)
+            .Setup(x => x.WriteAsync(It.IsAny<Message<IDictionary<string, string[]>>>()))
+            .Callback<Message<IDictionary<string, string[]>>>(msg => capturedMessage = msg)
+            .ReturnsAsync("some_id");
+        SetupRequestObject();
+        var sut = CreateSut(MessageStore);
+
+        await sut.ExecuteAsync(Context);
+
+        capturedMessage.Should().NotBeNull();
+        capturedMessage.Data.Should().ContainKey("client_id");
+        capturedMessage.Data.Should().ContainKey("scope");
+        capturedMessage.Data["scope"].Should().Contain("openid");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithPushedRequestObject_ShouldOnlyIncludeOriginalParametersInReturnUrl()
+    {
+        var parRequestUri = IdentityServerConstants.PushedAuthorizationRequest.UriRequestPrefix + "abc";
+        TestAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Raw = new NameValueCollection
+            {
+                { "client_id", "test_client" },
+                { "request_uri", parRequestUri }
+            }
+        };
+        // the validator replaces Raw with the stored parameters of the pushed request
+        TestAuthorizeRequest.Raw = new NameValueCollection
+        {
+            { "client_id", "test_client" },
+            { "request", "jwt" },
+            { "scope", "openid" }
+        };
+        TestAuthorizeRequest.RequestObject = "jwt";
+        TestAuthorizeRequest.PushedAuthorizationUri = parRequestUri;
+        var sut = CreateSut(messageStore: null);
+
+        await sut.ExecuteAsync(Context);
+
+        var urlDecoded = DecodeLocation();
+        HttpUtility.UrlDecode(urlDecoded).Should().Contain($"request_uri={parRequestUri}");
+        urlDecoded.Should().NotContain("scope=openid");
+        urlDecoded.Should().NotContain("request=jwt");
+    }
+
+    /// <summary>
+    /// Mimics what the authorize request validator does with a signed request object:
+    /// values from the JWT are merged into <see cref="ValidatedRequest.Raw"/> after the original parameters were captured.
+    /// </summary>
+    private void SetupRequestObject()
+    {
+        TestAuthorizeRequest = new ValidatedAuthorizeRequest
+        {
+            Raw = new NameValueCollection
+            {
+                { "client_id", "test_client" },
+                { "request", "jwt" }
+            }
+        };
+        TestAuthorizeRequest.RequestObject = "jwt";
+        TestAuthorizeRequest.Raw.Set("scope", "openid");
     }
 
     protected string DecodeLocation()
