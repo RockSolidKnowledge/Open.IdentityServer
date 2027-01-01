@@ -71,16 +71,19 @@ public abstract class ReturnUrlResult: IEndpointResult
     /// <returns>built return url</returns>
     protected async Task<string> BuildReturnUrl(HttpContext context, bool localUrl)
     {
+        var parameters = Request.RequestObject.IsPresent() && Request.PushedAuthorizationUri.IsMissing() ?
+            Request.Raw :
+            Request.OriginalRaw;
         var returnUrl = context.GetIdentityServerBasePath().EnsureTrailingSlash() + Constants.ProtocolRoutePaths.AuthorizeCallback;
         if (AuthorizationParametersMessageStore != null)
         {
-            var msg = new Message<IDictionary<string, string[]>>(Request.OriginalRaw.ToFullDictionary());
+            var msg = new Message<IDictionary<string, string[]>>(parameters.ToFullDictionary());
             var id = await AuthorizationParametersMessageStore.WriteAsync(msg);
             returnUrl = returnUrl.AddQueryString(Constants.AuthorizationParamsStore.MessageStoreIdParameterName, id);
         }
         else
         {
-            returnUrl = returnUrl.AddQueryString(Request.OriginalRaw.ToQueryString());
+            returnUrl = returnUrl.AddQueryString(parameters.ToQueryString());
         }
 
         if (!localUrl)
