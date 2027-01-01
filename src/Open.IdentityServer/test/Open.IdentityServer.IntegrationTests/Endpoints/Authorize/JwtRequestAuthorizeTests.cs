@@ -5,12 +5,15 @@
 using AwesomeAssertions;
 using IdentityServer.IntegrationTests.Common;
 using IdentityServer.IntegrationTests.Utility;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Open.IdentityServer;
 using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Models;
+using Open.IdentityServer.Stores;
+using Open.IdentityServer.Stores.Default;
 using Open.IdentityServer.Test;
 using Open.IdentityServer.Utility;
 using System;
@@ -1212,5 +1215,107 @@ public class JwtRequestAuthorizeTests
         response.StatusCode.Should().Be(HttpStatusCode.SeeOther);
         response.Headers.Location.ToString().Should().StartWith("https://client/callback");
         response.Headers.Location.ToString().Should().Contain("id_token=");
+    }
+
+    [Theory]
+    [InlineData((Type)null)]
+    [InlineData(typeof(QueryStringAuthorizationParametersMessageStore))]
+    [InlineData(typeof(DistributedCacheAuthorizationParametersMessageStore))]
+    [Trait("Category", Category)]
+    public async Task consent_should_complete_when_scope_is_only_in_request_object(Type storeType)
+    {
+        UseAuthorizationParametersMessageStore(storeType);
+        _client.RequireConsent = true;
+
+        var requestJwt = CreateRequestJwt(
+            issuer: _client.ClientId,
+            audience: IdentityServerPipeline.BaseUrl,
+            credential: new X509SigningCredentials(TestCert.Load()),
+            claims:
+            [
+                new Claim("client_id", _client.ClientId),
+                new Claim("response_type", "id_token"),
+                new Claim("scope", "openid profile"),
+                new Claim("state", "123state"),
+                new Claim("nonce", "123nonce"),
+                new Claim("redirect_uri", "https://client/callback")
+            ]);
+
+        await _mockPipeline.LoginAsync("bob");
+
+        _mockPipeline.ConsentResponse = new ConsentResponse
+        {
+            ScopesValuesConsented = ["openid", "profile"]
+        };
+        // authorize -> consent page -> authorize callback
+        _mockPipeline.BrowserClient.StopRedirectingAfter = 2;
+
+        var url = _mockPipeline.CreateAuthorizeUrl(
+            clientId: _client.ClientId,
+            responseType: "id_token",
+            extra: new Parameters
+            {
+                { "request", requestJwt }
+            });
+        var response = await _mockPipeline.BrowserClient.GetAsync(url, TestContext.Current.CancellationToken);
+
+        _mockPipeline.ConsentWasCalled.Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.SeeOther);
+        response.Headers.Location.ToString().Should().StartWith("https://client/callback");
+        response.Headers.Location.ToString().Should().Contain("id_token=");
+    }
+
+    [Theory]
+    [InlineData((Type)null)]
+    [InlineData(typeof(QueryStringAuthorizationParametersMessageStore))]
+    [InlineData(typeof(DistributedCacheAuthorizationParametersMessageStore))]
+    [Trait("Category", Category)]
+    public async Task login_page_should_have_request_object_values_when_using_request_uri(Type storeType)
+    {
+        UseAuthorizationParametersMessageStore(storeType);
+        _mockPipeline.Options.Endpoints.EnableJwtRequestUri = true;
+        // the distributed cache store drops request_uri, so the callback has no request object to satisfy this setting
+        _client.RequireRequestObject = false;
+
+        var requestJwt = CreateRequestJwt(
+            issuer: _client.ClientId,
+            audience: IdentityServerPipeline.BaseUrl,
+            credential: new X509SigningCredentials(TestCert.Load()),
+            claims:
+            [
+                new Claim("client_id", _client.ClientId),
+                new Claim("response_type", "id_token"),
+                new Claim("scope", "openid profile"),
+                new Claim("state", "123state"),
+                new Claim("nonce", "123nonce"),
+                new Claim("redirect_uri", "https://client/callback"),
+                new Claim("login_hint", "login_hint_value")
+            ]);
+        _mockPipeline.JwtRequestMessageHandler.Response.Content = new StringContent(requestJwt);
+
+        var url = _mockPipeline.CreateAuthorizeUrl(
+            clientId: _client.ClientId,
+            responseType: "id_token",
+            extra: new Parameters
+            {
+                { "request_uri", "http://client_jwt" }
+            });
+        await _mockPipeline.BrowserClient.GetAsync(url, TestContext.Current.CancellationToken);
+
+        _mockPipeline.LoginWasCalled.Should().BeTrue();
+        _mockPipeline.LoginRequest.Should().NotBeNull();
+        _mockPipeline.LoginRequest.Client.ClientId.Should().Be(_client.ClientId);
+        _mockPipeline.LoginRequest.LoginHint.Should().Be("login_hint_value");
+    }
+
+    private void UseAuthorizationParametersMessageStore(Type storeType)
+    {
+        if (storeType == null) return;
+
+        _mockPipeline.OnPostConfigureServices += services =>
+        {
+            services.AddTransient(typeof(IAuthorizationParametersMessageStore), storeType);
+        };
+        _mockPipeline.Initialize();
     }
 }
