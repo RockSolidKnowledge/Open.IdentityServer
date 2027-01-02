@@ -5,12 +5,15 @@
 using AwesomeAssertions;
 using IdentityServer.IntegrationTests.Common;
 using IdentityServer.IntegrationTests.Utility;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Open.IdentityServer;
 using Open.IdentityServer.Configuration;
 using Open.IdentityServer.Models;
+using Open.IdentityServer.Stores;
+using Open.IdentityServer.Stores.Default;
 using Open.IdentityServer.Test;
 using Open.IdentityServer.Utility;
 using System;
@@ -457,10 +460,22 @@ public class JwtRequestAuthorizeTests
         _mockPipeline.LoginRequest.Should().BeNull();
     }
 
-    [Fact]
+    [Theory]
+    [InlineData((Type)null)]
+    [InlineData(typeof(QueryStringAuthorizationParametersMessageStore))]
+    [InlineData(typeof(DistributedCacheAuthorizationParametersMessageStore))]
     [Trait("Category", Category)]
-    public async Task mismatch_in_jwt_values_should_error()
+    public async Task request_object_values_should_take_precedence_over_query_values(Type storeType)
     {
+        if (storeType != null)
+        {
+            _mockPipeline.OnPostConfigureServices += services =>
+            {
+                services.AddTransient(typeof(IAuthorizationParametersMessageStore), storeType);
+            };
+            _mockPipeline.Initialize();
+        }
+
         var requestJwt = CreateRequestJwt(
             issuer: _client.ClientId,
             audience: IdentityServerPipeline.BaseUrl,
@@ -494,13 +509,158 @@ public class JwtRequestAuthorizeTests
                 { "display", "bad" },
                 { "ui_locales", "bad" },
                 { "foo", "bad" },
-                { "request", requestJwt },
+                { "request", requestJwt }
+            });
+        await _mockPipeline.BrowserClient.GetAsync(url, TestContext.Current.CancellationToken);
+
+        AssertLoginRequestOnlyHasRequestObjectValues();
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task request_object_values_should_take_precedence_over_query_values_when_using_request_uri()
+    {
+        _mockPipeline.Options.Endpoints.EnableJwtRequestUri = true;
+
+        var requestJwt = CreateRequestJwt(
+            issuer: _client.ClientId,
+            audience: IdentityServerPipeline.BaseUrl,
+            credential: new SigningCredentials(_rsaKey, "RS256"),
+            claims:
+            [
+                new Claim("client_id", _client.ClientId),
+                new Claim("response_type", "id_token"),
+                new Claim("scope", "openid profile"),
+                new Claim("state", "123state"),
+                new Claim("nonce", "123nonce"),
+                new Claim("redirect_uri", "https://client/callback"),
+                new Claim("acr_values", "acr_1 acr_2 tenant:tenant_value idp:idp_value"),
+                new Claim("login_hint", "login_hint_value"),
+                new Claim("display", "popup"),
+                new Claim("ui_locales", "ui_locale_value"),
+                new Claim("foo", "123foo")
+            ]);
+        _mockPipeline.JwtRequestMessageHandler.Response.Content = new StringContent(requestJwt);
+
+        var url = _mockPipeline.CreateAuthorizeUrl(
+            clientId: _client.ClientId,
+            responseType: "id_token",
+            scope: "bad",
+            state: "bad",
+            nonce: "bad",
+            redirectUri: "bad",
+            acrValues: "bad",
+            loginHint: "bad",
+            extra: new Parameters
+            {
+                { "display", "bad" },
+                { "ui_locales", "bad" },
+                { "foo", "bad" },
+                { "request_uri", "http://client_jwt" }
+            });
+        await _mockPipeline.BrowserClient.GetAsync(url, TestContext.Current.CancellationToken);
+
+        AssertLoginRequestOnlyHasRequestObjectValues();
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task authorize_response_should_use_request_object_values_when_query_values_differ()
+    {
+        await _mockPipeline.LoginAsync("bob");
+
+        var requestJwt = CreateRequestJwt(
+            issuer: _client.ClientId,
+            audience: IdentityServerPipeline.BaseUrl,
+            credential: new SigningCredentials(_rsaKey, "RS256"),
+            claims:
+            [
+                new Claim("client_id", _client.ClientId),
+                new Claim("response_type", "id_token"),
+                new Claim("scope", "openid profile"),
+                new Claim("state", "123state"),
+                new Claim("nonce", "123nonce"),
+                new Claim("redirect_uri", "https://client/callback")
+            ]);
+
+        _mockPipeline.BrowserClient.AllowAutoRedirect = false;
+        var url = _mockPipeline.CreateAuthorizeUrl(
+            clientId: _client.ClientId,
+            responseType: "id_token",
+            scope: "openid",
+            state: "bad",
+            nonce: "bad",
+            redirectUri: "https://attacker/callback",
+            extra: new Parameters
+            {
+                { "request", requestJwt }
             });
         var response = await _mockPipeline.BrowserClient.GetAsync(url, TestContext.Current.CancellationToken);
 
-        _mockPipeline.ErrorMessage.Error.Should().Be("invalid_request");
-        _mockPipeline.ErrorMessage.ErrorDescription.Should().Be("Parameter mismatch in JWT request");
-        _mockPipeline.LoginRequest.Should().BeNull();
+        response.StatusCode.Should().Be(HttpStatusCode.SeeOther);
+        response.Headers.Location.ToString().Should().StartWith("https://client/callback");
+
+        var authorization = new AuthorizeResponse(response.Headers.Location.ToString());
+        authorization.IsError.Should().BeFalse();
+        authorization.State.Should().Be("123state");
+
+        var idToken = new JsonWebToken(authorization.IdentityToken);
+        idToken.GetClaim("nonce").Value.Should().Be("123nonce");
+    }
+
+    [Fact]
+    [Trait("Category", Category)]
+    public async Task query_values_should_be_used_when_missing_in_request_object()
+    {
+        var requestJwt = CreateRequestJwt(
+            issuer: _client.ClientId,
+            audience: IdentityServerPipeline.BaseUrl,
+            credential: new SigningCredentials(_rsaKey, "RS256"),
+            claims:
+            [
+                new Claim("client_id", _client.ClientId),
+                new Claim("response_type", "id_token"),
+                new Claim("scope", "openid profile"),
+                new Claim("redirect_uri", "https://client/callback")
+            ]);
+
+        var url = _mockPipeline.CreateAuthorizeUrl(
+            clientId: _client.ClientId,
+            responseType: "id_token",
+            state: "query_state",
+            nonce: "query_nonce",
+            loginHint: "query_login_hint",
+            extra: new Parameters
+            {
+                { "foo", "query_foo" },
+                { "request", requestJwt }
+            });
+        await _mockPipeline.BrowserClient.GetAsync(url, TestContext.Current.CancellationToken);
+
+        _mockPipeline.LoginRequest.Should().NotBeNull();
+        _mockPipeline.LoginRequest.LoginHint.Should().Be("query_login_hint");
+        _mockPipeline.LoginRequest.Parameters["state"].Should().Be("query_state");
+        _mockPipeline.LoginRequest.Parameters["nonce"].Should().Be("query_nonce");
+        _mockPipeline.LoginRequest.Parameters["foo"].Should().Be("query_foo");
+        _mockPipeline.LoginRequest.RequestObjectValues.Should().NotContainKeys("state", "nonce", "login_hint", "foo");
+    }
+
+    private void AssertLoginRequestOnlyHasRequestObjectValues()
+    {
+        _mockPipeline.LoginRequest.Should().NotBeNull();
+        _mockPipeline.LoginRequest.RedirectUri.Should().Be("https://client/callback");
+        _mockPipeline.LoginRequest.DisplayMode.Should().Be("popup");
+        _mockPipeline.LoginRequest.UiLocales.Should().Be("ui_locale_value");
+        _mockPipeline.LoginRequest.IdP.Should().Be("idp_value");
+        _mockPipeline.LoginRequest.Tenant.Should().Be("tenant_value");
+        _mockPipeline.LoginRequest.LoginHint.Should().Be("login_hint_value");
+        _mockPipeline.LoginRequest.AcrValues.Should().BeEquivalentTo("acr_1", "acr_2");
+        _mockPipeline.LoginRequest.ValidatedResources.RawScopeValues.Should().BeEquivalentTo("openid", "profile");
+
+        // a single value means that the query value has been replaced, not added to
+        _mockPipeline.LoginRequest.Parameters.GetValues("state").Should().Equal("123state");
+        _mockPipeline.LoginRequest.Parameters.GetValues("nonce").Should().Equal("123nonce");
+        _mockPipeline.LoginRequest.Parameters.GetValues("foo").Should().Equal("123foo");
     }
 
     [Fact]
