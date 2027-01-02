@@ -343,8 +343,7 @@ internal class AuthorizeRequestValidator : IAuthorizeRequestValidator
                 {
                     if (!string.Equals(value, qsValue, StringComparison.Ordinal))
                     {
-                        LogError("parameter mismatch between request object and query string parameter.", request);
-                        return Invalid(request, description: "Parameter mismatch in JWT request");
+                        _logger.LogDebug("Query parameter {parameter} differ from request object and is ignored.", key);
                     }
                 }
 
